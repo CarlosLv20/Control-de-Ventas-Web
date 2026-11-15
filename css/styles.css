@@ -503,8 +503,57 @@ button.estado-pago { cursor: pointer; }
   color: #ffffff;
 }
 
+/* Pagado por transferencia: azul, para distinguirlo del efectivo (verde) */
+.estado-pago.pagado.transferencia { background: var(--accent); }
+
 button.estado-pago.pendiente:hover { background: var(--pendiente-hover); }
 button.estado-pago.pagado:hover { background: var(--pagado-hover); }
+button.estado-pago.pagado.transferencia:hover { background: var(--accent-hover); }
+
+/* "Cobrar todo en efectivo" en el subtotal de un cliente que debe */
+.cobrar-todo {
+  display: block;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border: 1px solid var(--pagado);
+  border-radius: 999px;
+  background: none;
+  color: var(--pagado-hover);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cobrar-todo:hover { background: var(--pagado); color: #ffffff; }
+
+/* Total del pedido: cuánto entró en efectivo y cuánto por transferencia (una línea cada uno) */
+.formas-pago {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* Cuadre del cierre */
+.ledger.cuadre { margin-bottom: 16px; }
+.ledger.cuadre:empty { display: none; }
+
+.ledger-subtitulo {
+  margin: 0;
+  padding: 16px 4px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fila-monto.pendiente { color: var(--pendiente); }
 
 /* Mientras se guarda por detrás: ya muestra el estado nuevo, un poco atenuado */
 button.estado-pago.guardando {
@@ -924,6 +973,20 @@ button.estado-pago.guardando {
   .tabla-pedido tr.subtotal td:first-child { font-size: 0.82rem; }
   .tabla-pedido tr.subtotal .num { font-size: 1rem; }
   .tabla-pedido tr.subtotal .estado { grid-column: 1 / -1; text-align: right; }
+  .tabla-pedido tr.subtotal .cobrar-todo { margin-left: auto; }
+
+  /* Cuadre del cierre: la nota va debajo del concepto */
+  .ledger.cuadre .fila-ledger,
+  #resultado-cierre .fila-ledger {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+  .ledger.cuadre .fila-nota,
+  #resultado-cierre .fila-nota { grid-column: 1; grid-row: 2; font-size: 0.8rem; }
+  .ledger.cuadre .fila-nota:empty,
+  #resultado-cierre .fila-nota:empty { display: none; }
+  .ledger.cuadre .fila-monto,
+  #resultado-cierre .fila-monto { grid-column: 2; grid-row: 1; }
 
   .tabla-pedido tfoot tr {
     display: flex;

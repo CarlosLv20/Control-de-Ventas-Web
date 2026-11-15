@@ -2,9 +2,10 @@ import {
   listarPedidos, crearPedido, obtenerPedido,
   calcularResumenPedido, resumenesIguales, guardarResumenPedido,
   listarClientes, crearCliente,
-  listarLineasPedido, agregarLineasPedido, actualizarLinea, eliminarLinea,
+  listarLineasPedido, agregarLineasPedido, actualizarLinea, actualizarLineas, eliminarLinea,
   cerrarPedido, eliminarPedido
 } from "./db.js";
+import { calcularCuadre, metodoPagoLinea } from "./cuadre.js";
 import { crearBotonIcono } from "./iconos.js";
 import { mostrarAviso, AVISO_CONEXION, normalizarNombre, crearCelda } from "./comun.js";
 
@@ -107,6 +108,7 @@ async function iniciarVistaDetalle() {
     boton.addEventListener("click", () => cambiarModoCaptura(boton.dataset.modo));
   });
   document.getElementById("form-cierre").addEventListener("submit", manejarCerrarPedido);
+  document.getElementById("input-total-temu").addEventListener("input", () => renderResumenCierre(lineasCache));
   document.getElementById("boton-eliminar-pedido").addEventListener("click", async () => {
     if (!confirm("¿Eliminar este pedido completo, con todas sus líneas? Esto no se puede deshacer.")) return;
     await eliminarPedido(pedidoId);
@@ -355,6 +357,7 @@ function construirLinea({ producto, cantidad, unitario }, cliente, pagado) {
   }
   return {
     producto, cantidad, esPersonal: false, pagado,
+    metodoPago: pagado ? "efectivo" : null,
     precioUnitario: unitario, precioCobrado: total,
     costoUnitario: null, costoTemuPersonal: null,
     clienteId: cliente.id, clienteNombre: cliente.nombre
@@ -702,7 +705,7 @@ function crearFilaLinea(l, grupo, primera, cerrado) {
   const estado = crearCelda("estado");
   if (!l.esPersonal) {
     const indicador = document.createElement(cerrado ? "span" : "button");
-    pintarBotonPagado(indicador, l.pagado);
+    pintarBotonPagado(indicador, estadoPagoLinea(l), !cerrado);
     if (!cerrado) {
       indicador.type = "button";
       const guardando = lineasGuardando.has(l.id);
@@ -754,6 +757,15 @@ function crearFilaSubtotal(grupo, cerrado) {
   if (!grupo.esPersonal) {
     const debe = grupo.lineas.filter(l => !l.pagado).reduce((s, l) => s + montoLinea(l), 0);
     saldo.appendChild(crearSaldo(debe, "debe", "al día"));
+    if (debe && !cerrado) {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "cobrar-todo";
+      boton.textContent = "Cobrar todo";
+      boton.title = `Marcar todo lo de ${grupo.nombre} como pagado en efectivo`;
+      boton.addEventListener("click", () => cobrarTodoEnEfectivo(grupo));
+      saldo.appendChild(boton);
+    }
   }
 
   fila.append(etiqueta, monto, saldo);
@@ -774,6 +786,17 @@ function crearPieTabla(lineas, cerrado) {
   const saldo = crearCelda("estado");
   saldo.appendChild(crearSaldo(porCobrar, "por cobrar", "todo cobrado"));
 
+  // Cuánto entró en efectivo y cuánto por transferencia.
+  const { efectivo, transferencia } = calcularCuadre(lineas, 0);
+  if (efectivo || transferencia) {
+    for (const texto of [`${formatearMoneda(efectivo)} efectivo`, `${formatearMoneda(transferencia)} transferencia`]) {
+      const forma = document.createElement("span");
+      forma.className = "formas-pago";
+      forma.textContent = texto;
+      saldo.appendChild(forma);
+    }
+  }
+
   fila.append(etiqueta, crearCelda("num", formatearMoneda(total)), saldo);
   if (!cerrado) fila.append(crearCelda("col-boton"), crearCelda("col-boton"));
   pie.appendChild(fila);
@@ -782,25 +805,65 @@ function crearPieTabla(lineas, cerrado) {
 
 /* ---------- Cambios al instante: se ven de inmediato y se guardan por detrás ---------- */
 
-function pintarBotonPagado(boton, pagado) {
-  boton.className = `estado-pago ${pagado ? "pagado" : "pendiente"}`;
-  boton.textContent = pagado ? "Pagado" : "Pendiente";
+// Cada toque avanza el estado: Pendiente → Efectivo → Transferencia → Pendiente.
+const ESTADOS_PAGO = {
+  pendiente: { clase: "pendiente", texto: "Pendiente", siguiente: "efectivo", ayuda: "Sin pagar. Toca si pagó en efectivo" },
+  efectivo: { clase: "pagado", texto: "Efectivo", siguiente: "transferencia", ayuda: "Pagado en efectivo. Toca si fue por transferencia" },
+  transferencia: { clase: "pagado transferencia", texto: "Transferencia", siguiente: "pendiente", ayuda: "Pagado por transferencia. Toca para dejarlo pendiente" }
+};
+
+function estadoPagoLinea(l) {
+  return metodoPagoLinea(l) || "pendiente";
+}
+
+function cambiosDePago(estado) {
+  return estado === "pendiente"
+    ? { pagado: false, metodoPago: null }
+    : { pagado: true, metodoPago: estado };
+}
+
+function pintarBotonPagado(boton, estado, conAyuda) {
+  const info = ESTADOS_PAGO[estado];
+  boton.className = `estado-pago ${info.clase}`;
+  boton.textContent = info.texto;
+  if (conAyuda) boton.title = info.ayuda;
 }
 
 async function alternarPagado(l) {
   if (lineasGuardando.has(l.id)) return;
-  const anterior = l.pagado;
-  l.pagado = !anterior;
+  const anterior = { pagado: l.pagado, metodoPago: l.metodoPago ?? null };
+  const cambios = cambiosDePago(ESTADOS_PAGO[estadoPagoLinea(l)].siguiente);
+  Object.assign(l, cambios);
   lineasGuardando.add(l.id);
   refrescarLineas();
   try {
-    await actualizarLinea(pedidoId, l.id, { pagado: l.pagado }, calcularResumenPedido(lineasCache));
+    await actualizarLinea(pedidoId, l.id, cambios, calcularResumenPedido(lineasCache));
   } catch (err) {
     console.error("Error guardando el pago:", err);
-    l.pagado = anterior;
+    Object.assign(l, anterior);
     mostrarAviso(`No se pudo guardar el pago de "${l.producto}". Revisa tu conexión.`);
   } finally {
     lineasGuardando.delete(l.id);
+    refrescarLineas();
+  }
+}
+
+// Marca como pagado en efectivo todo lo que un cliente debe en este pedido.
+async function cobrarTodoEnEfectivo(grupo) {
+  const pendientes = grupo.lineas.filter(l => !l.pagado && !lineasGuardando.has(l.id));
+  if (pendientes.length === 0) return;
+  const cambios = cambiosDePago("efectivo");
+  pendientes.forEach(l => { Object.assign(l, cambios); lineasGuardando.add(l.id); });
+  refrescarLineas();
+  try {
+    await actualizarLineas(pedidoId, pendientes.map(l => ({ id: l.id, cambios })),
+      calcularResumenPedido(lineasCache));
+  } catch (err) {
+    console.error("Error guardando los pagos:", err);
+    pendientes.forEach(l => Object.assign(l, { pagado: false, metodoPago: null }));
+    mostrarAviso(`No se pudieron guardar los pagos de ${grupo.nombre}. Revisa tu conexión.`);
+  } finally {
+    pendientes.forEach(l => lineasGuardando.delete(l.id));
     refrescarLineas();
   }
 }
@@ -929,45 +992,133 @@ function crearFormularioEdicion(l, grupo, primera) {
   return fila;
 }
 
-function renderResumenCierre(lineas) {
-  const totalCobrado = lineas
-    .filter(l => !l.esPersonal)
-    .reduce((s, l) => s + (Number(l.precioCobrado) || 0), 0);
-  const costoPersonalTotal = lineas
-    .filter(l => l.esPersonal)
-    .reduce((s, l) => s + (Number(l.costoTemuPersonal) || 0), 0);
+/* ---------- Cierre: cuadre de efectivo y transferencia ---------- */
 
-  document.getElementById("resumen-cierre").textContent =
-    `Total cobrado a clientes: ${formatearMoneda(totalCobrado)} — Costo de tus compras personales: ${formatearMoneda(costoPersonalTotal)}`;
+function crearFilaLedger(tipo, nota, monto, clase = "") {
+  const fila = document.createElement("div");
+  fila.className = "fila-ledger";
+  const celdas = [
+    ["fila-tipo", tipo],
+    ["fila-nota", nota],
+    [`fila-monto ${clase}`.trim(), monto < 0 ? `− ${formatearMoneda(-monto)}` : formatearMoneda(monto)]
+  ];
+  for (const [claseCelda, texto] of celdas) {
+    const span = document.createElement("span");
+    span.className = claseCelda;
+    span.textContent = texto;
+    fila.appendChild(span);
+  }
+  return fila;
+}
+
+function crearSubtituloLedger(texto) {
+  const titulo = document.createElement("p");
+  titulo.className = "ledger-subtitulo";
+  titulo.textContent = texto;
+  return titulo;
+}
+
+// Filas del cuadre. Sin el gasto de Temu (todavía no escrito) solo muestra lo cobrado.
+function llenarCuadre(cont, c, totalGastadoTemu, conGasto, notaGanancia) {
+  cont.innerHTML = "";
+  const filas = [
+    crearFilaLedger("Cobrado en efectivo", "", c.efectivo),
+    crearFilaLedger("Cobrado por transferencia", "Ya está en tu cuenta", c.transferencia)
+  ];
+  if (c.pendiente) filas.push(crearFilaLedger("Pendiente por cobrar", "Todavía no te pagan", c.pendiente, "pendiente"));
+  filas.push(crearFilaLedger("Total cobrado", "", c.totalCobrado));
+  if (!conGasto) {
+    if (c.costoPersonal) filas.push(crearFilaLedger("Tus compras personales", "Se restan de lo gastado en Temu", c.costoPersonal, "rust"));
+    cont.append(...filas);
+    return;
+  }
+
+  filas.push(crearFilaLedger("Gastado en Temu", "", totalGastadoTemu));
+  if (c.costoPersonal) {
+    filas.push(crearFilaLedger("Tus compras personales", "No se recuperan: las pagas tú", -c.costoPersonal, "rust"));
+  }
+  filas.push(
+    crearFilaLedger("Costo de lo revendido", "", c.costoReventa, "rust"),
+    crearFilaLedger("Ganancia", notaGanancia, c.ganancia, c.ganancia < 0 ? "rust" : "gold")
+  );
+
+  filas.push(crearSubtituloLedger("Qué haces con el dinero"));
+  if (c.recuperaTransferencia) {
+    filas.push(crearFilaLedger("Recuperas por transferencia", "Ya te llegó a tu cuenta", c.recuperaTransferencia));
+  }
+  filas.push(crearFilaLedger("Tomas del efectivo para ti", "Para recuperar lo gastado", c.recuperaEfectivo));
+  if (c.faltaRecuperar) {
+    filas.push(crearFilaLedger("Te falta recuperar",
+      c.pendiente ? "Sale de lo que aún te deben" : "Lo cobrado no alcanzó a cubrir lo gastado",
+      c.faltaRecuperar, "rust"));
+  }
+  filas.push(crearFilaLedger("Efectivo para el Fondo", "", c.gananciaEnEfectivo, "gold"));
+  if (c.gananciaEnCuenta) {
+    filas.push(crearFilaLedger("Ganancia que quedó en tu cuenta", "Llegó por transferencia más de lo gastado", c.gananciaEnCuenta, "gold"));
+  }
+  if (c.gananciaPendiente) {
+    filas.push(crearFilaLedger("Ganancia aún por cobrar", "", c.gananciaPendiente, "pendiente"));
+  }
+  cont.append(...filas);
+}
+
+function leerTotalTemu() {
+  const valor = document.getElementById("input-total-temu").value;
+  const total = Number(valor);
+  return valor !== "" && Number.isFinite(total) && total >= 0 ? total : null;
+}
+
+function renderResumenCierre(lineas) {
+  const totalTemu = leerTotalTemu();
+  llenarCuadre(document.getElementById("resumen-cierre"),
+    calcularCuadre(lineas, totalTemu ?? 0), totalTemu, totalTemu !== null, "Se suma al Fondo al cerrar");
 }
 
 function renderResultadoCierre(pedido) {
   const cont = document.getElementById("resultado-cierre");
-  cont.innerHTML = `
-    <div class="fila-ledger">
-      <span class="fila-tipo">Total cobrado</span>
-      <span class="fila-nota"></span>
-      <span class="fila-monto">${formatearMoneda(pedido.totalCobrado)}</span>
-    </div>
-    <div class="fila-ledger">
-      <span class="fila-tipo">Gastado en Temu (reventa)</span>
-      <span class="fila-nota"></span>
-      <span class="fila-monto rust">${formatearMoneda(pedido.totalGastadoTemu - (pedido.costoPersonalTotal || 0))}</span>
-    </div>
-    <div class="fila-ledger">
-      <span class="fila-tipo">Ganancia</span>
-      <span class="fila-nota">Ya se agregó al fondo</span>
-      <span class="fila-monto gold">${formatearMoneda(pedido.ganancia)}</span>
-    </div>
-  `;
+  if (pedido.cuadre) {
+    llenarCuadre(cont, pedido.cuadre, pedido.totalGastadoTemu, true, "Ya se agregó al Fondo");
+    return;
+  }
+  // Pedidos cerrados antes de existir la forma de pago: solo el resultado.
+  cont.innerHTML = "";
+  cont.append(
+    crearFilaLedger("Total cobrado", "", pedido.totalCobrado),
+    crearFilaLedger("Gastado en Temu (reventa)", "", pedido.totalGastadoTemu - (pedido.costoPersonalTotal || 0), "rust"),
+    crearFilaLedger("Ganancia", "Ya se agregó al Fondo", pedido.ganancia, "gold")
+  );
 }
 
 async function manejarCerrarPedido(e) {
   e.preventDefault();
-  const totalTemu = document.getElementById("input-total-temu").value;
-  if (!confirm("¿Cerrar este pedido y calcular la ganancia? Ya no vas a poder editar sus líneas.")) return;
-  await cerrarPedido(pedidoId, Number(totalTemu));
-  cargarDetalle();
+  const error = document.getElementById("error-cierre");
+  const boton = document.getElementById("boton-cerrar-pedido");
+  const totalTemu = leerTotalTemu();
+  error.textContent = "";
+  if (totalTemu === null) {
+    error.textContent = "Escribe cuánto gastaste en Temu.";
+    return;
+  }
+
+  const c = calcularCuadre(lineasCache, totalTemu);
+  const avisoPendiente = c.pendiente
+    ? `\n\nOjo: todavía hay ${formatearMoneda(c.pendiente)} sin pagar. Se cuentan en la ganancia como si ya estuvieran cobrados.`
+    : "";
+  if (!confirm(`¿Cerrar este pedido con una ganancia de ${formatearMoneda(c.ganancia)}? Ya no vas a poder editar sus líneas.${avisoPendiente}`)) return;
+
+  boton.disabled = true;
+  boton.textContent = "Cerrando…";
+  try {
+    await cerrarPedido(pedidoId, totalTemu);
+    formCierreAbierto = false;
+    await cargarDetalle();
+  } catch (err) {
+    console.error("Error cerrando el pedido:", err);
+    error.textContent = "No se pudo cerrar el pedido. Revisa tu conexión e inténtalo de nuevo.";
+  } finally {
+    boton.disabled = false;
+    boton.textContent = "Cerrar pedido y calcular ganancia";
+  }
 }
 
 /* ============================================================ */

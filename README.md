@@ -27,13 +27,24 @@ desde el navegador. Se publica en GitHub Pages.
   P. unitario · Total · Estado · Editar · Eliminar**. Las filas van
   agrupadas por cliente, con un **subtotal** (unidades, total y cuánto
   debe) y, al final, el **total del pedido** y lo que falta por cobrar.
-- **Estado de pago** con botón relleno: **Pendiente** (ámbar) o **Pagado**
-  (verde). El cambio se ve al instante y se guarda por detrás; si falla
-  la conexión, se deshace y aparece un aviso.
+- **Estado y forma de pago** con botón relleno. Cada toque avanza:
+  **Pendiente** (ámbar) → **Efectivo** (verde) → **Transferencia** (azul)
+  → Pendiente. El cambio se ve al instante y se guarda por detrás; si falla
+  la conexión, se deshace y aparece un aviso. Si un cliente debe, su
+  subtotal muestra **Cobrar todo** (marca todo lo suyo como pagado en
+  efectivo). El total del pedido dice cuánto entró en efectivo y cuánto
+  por transferencia.
 - **Editar** dentro de la misma fila (producto, cantidad y precio, con el
   total recalculándose). Enter guarda, Esc cancela.
-- **Cerrar pedido:** se ingresa lo gastado en Temu, se calcula la ganancia
-  y se suma automáticamente al Fondo. Un pedido cerrado ya no se edita.
+- **Cerrar pedido:** se ingresa lo gastado en Temu y, mientras escribes,
+  aparece el **cuadre**: cobrado en efectivo y por transferencia, compras
+  personales (no se recuperan), ganancia y **qué haces con el dinero**.
+  Lo gastado se recupera primero con lo que ya llegó por transferencia y
+  el resto con el efectivo; lo que sobra del efectivo es lo que va al
+  Fondo. Si quedan pagos pendientes, avisa antes de cerrar. El cierre y la
+  ganancia del Fondo se guardan en una sola operación, y el botón se
+  bloquea mientras procesa. Un pedido cerrado ya no se edita y muestra su
+  cuadre.
 - En **celular** la tabla se convierte en tarjetas: nombre del cliente
   arriba, sus productos (con el detalle `2 × $6.00`) y el subtotal abajo.
 
@@ -83,12 +94,19 @@ movimientosFondo/{id}         tipo, monto, nota, pedidoId, fecha
 | `precioUnitario` / `precioCobrado` (total) | ✓ | — |
 | `costoUnitario` / `costoTemuPersonal` (total) | — | ✓ |
 | `clienteId`, `clienteNombre`, `pagado` | ✓ | — |
+| `metodoPago` (`"efectivo"` / `"transferencia"`, `null` si está pendiente) | ✓ | — |
 
 - Se guardan **el precio unitario y el total** de cada línea. Los totales,
   la ganancia del cierre y el recibo usan el total, así que todo sigue
   funcionando igual que antes de agregar la cantidad.
 - Las líneas registradas antes de existir la cantidad no la tienen: el
   sitio las trata como **cantidad 1**.
+- Las líneas pagadas antes de existir la forma de pago no tienen
+  `metodoPago`: se toman como **efectivo**.
+- Al cerrar, el pedido guarda también su `cuadre` (efectivo,
+  transferencia, pendiente, cuánto se recupera de cada uno y dónde quedó
+  la ganancia). Los pedidos cerrados antes de este cambio no lo tienen y
+  solo muestran total, gasto y ganancia.
 
 **Resumen de cada pedido** (`pedidos/{id}.resumen`): productos, unidades,
 total cobrado, por cobrar, pagos pendientes, costo personal y, por
@@ -147,10 +165,14 @@ cliente, sus unidades, total y pendiente.
 - ✅ Nombres y productos se muestran como texto (un `<` en un nombre ya no
   rompe la pantalla) en la tabla del pedido y la ficha del cliente.
 
+- ✅ Forma de pago (efectivo / transferencia) y cuadre de efectivo al
+  cerrar; cierre y ganancia en una sola operación.
+
 ### Pendientes
-- **Cerrar pedido de forma segura:** guardar el cierre y la ganancia del
-  Fondo en una sola operación, bloquear el botón mientras procesa, y
-  quitar la ganancia del Fondo si se borra un pedido cerrado.
+- **Borrar un pedido cerrado:** quitar también su ganancia del Fondo.
+- **Un pago que cubre varios pedidos:** registrar una transferencia una
+  sola vez y repartirla entre pedidos (hoy se marca producto por producto
+  en cada pedido).
 - **Herramientas para pedidos largos:** filtro "solo pendientes", buscador,
   grupos contraíbles y "marcar todo pagado" por cliente.
 - **Mantenimiento:** una sola función compartida para formatear dinero,
@@ -225,6 +247,7 @@ control-ventas-temu/
     ├── comun.js             Avisos, celdas de tabla y comparar nombres (compartido)
     ├── login.js             Lógica de login.html
     ├── db.js                Lectura/escritura en Firestore y resumen de pedidos
+    ├── cuadre.js            Cuadre del cierre: efectivo, transferencia y ganancia
     ├── dashboard.js         Lógica del Resumen
     ├── pedidos.js           Captura, tabla, edición y cierre de pedidos
     ├── clientes.js          Tabla de clientes: buscar, ordenar, editar, eliminar

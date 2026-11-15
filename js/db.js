@@ -4,6 +4,7 @@ import {
   collection, doc, addDoc, updateDoc, deleteDoc, getDocs, getDoc,
   query, orderBy, where, onSnapshot, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+import { calcularCuadre } from "./cuadre.js";
 
 // ---------- Referencias ----------
 export const clientesRef = collection(db, "clientes");
@@ -265,6 +266,17 @@ export async function actualizarLinea(pedidoId, lineaId, cambios, resumen) {
   return lote.commit();
 }
 
+// Varios cambios a la vez (por ejemplo, cobrar todo lo de un cliente).
+// cambiosPorLinea: [{ id, cambios }]
+export async function actualizarLineas(pedidoId, cambiosPorLinea, resumen) {
+  const lote = writeBatch(db);
+  for (const { id, cambios } of cambiosPorLinea) {
+    lote.update(doc(db, "pedidos", pedidoId, "detalle", id), cambios);
+  }
+  if (resumen) lote.update(doc(db, "pedidos", pedidoId), { resumen });
+  return lote.commit();
+}
+
 export async function eliminarLinea(pedidoId, lineaId, resumen) {
   const lote = writeBatch(db);
   lote.delete(doc(db, "pedidos", pedidoId, "detalle", lineaId));
@@ -279,37 +291,32 @@ export async function eliminarPedido(pedidoId) {
 }
 
 // ---------- Cerrar pedido y calcular ganancia ----------
+// El cierre y la ganancia del Fondo se guardan en una sola operación:
+// o quedan los dos, o ninguno.
 export async function cerrarPedido(pedidoId, totalGastadoTemu) {
   const lineas = await listarLineasPedido(pedidoId);
+  const cuadre = calcularCuadre(lineas, totalGastadoTemu);
 
-  const totalCobrado = lineas
-    .filter(l => !l.esPersonal)
-    .reduce((suma, l) => suma + (Number(l.precioCobrado) || 0), 0);
-
-  const costoPersonalTotal = lineas
-    .filter(l => l.esPersonal)
-    .reduce((suma, l) => suma + (Number(l.costoTemuPersonal) || 0), 0);
-
-  const gastoTemuReventa = Number(totalGastadoTemu) - costoPersonalTotal;
-  const ganancia = totalCobrado - gastoTemuReventa;
-
-  await updateDoc(doc(db, "pedidos", pedidoId), {
+  const lote = writeBatch(db);
+  lote.update(doc(db, "pedidos", pedidoId), {
     estado: "cerrado",
     totalGastadoTemu: Number(totalGastadoTemu),
-    costoPersonalTotal,
-    totalCobrado,
-    ganancia,
+    costoPersonalTotal: cuadre.costoPersonal,
+    totalCobrado: cuadre.totalCobrado,
+    ganancia: cuadre.ganancia,
+    cuadre,
     resumen: calcularResumenPedido(lineas)
   });
-
-  await registrarMovimiento({
+  lote.set(doc(movimientosRef), {
     tipo: "ganancia",
-    monto: ganancia,
+    monto: cuadre.ganancia,
     nota: "Ganancia del pedido",
-    pedidoId
+    pedidoId,
+    fecha: serverTimestamp()
   });
+  await lote.commit();
 
-  return { totalCobrado, gastoTemuReventa, ganancia };
+  return cuadre;
 }
 
 // ---------- Movimientos del fondo ----------

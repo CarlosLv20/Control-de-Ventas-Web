@@ -142,13 +142,14 @@
 
       <div class="bloque" id="bloque-cierre" style="display:none">
         <h2>Cerrar pedido</h2>
-        <p class="vacio" id="resumen-cierre"></p>
         <form id="form-cierre">
           <div class="campo">
             <label for="input-total-temu">Total gastado en Temu (todo lo pagado con tu tarjeta en este pedido)</label>
-            <input type="number" step="0.01" id="input-total-temu" required>
+            <input type="number" step="0.01" min="0" inputmode="decimal" id="input-total-temu" required>
           </div>
-          <button type="submit" class="boton">Cerrar pedido y calcular ganancia</button>
+          <div class="ledger cuadre" id="resumen-cierre"></div>
+          <p class="ayuda error" id="error-cierre"></p>
+          <button type="submit" class="boton" id="boton-cerrar-pedido">Cerrar pedido y calcular ganancia</button>
         </form>
       </div>
 
