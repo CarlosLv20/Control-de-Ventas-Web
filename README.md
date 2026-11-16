@@ -38,13 +38,17 @@ desde el navegador. Se publica en GitHub Pages.
   total recalculándose). Enter guarda, Esc cancela.
 - **Cerrar pedido:** se ingresa lo gastado en Temu y, mientras escribes,
   aparece el **cuadre**: cobrado en efectivo y por transferencia, compras
-  personales (no se recuperan), ganancia y **qué haces con el dinero**.
+  personales (no se recuperan), ganancia y **distribución** (reembolso y lo que va al Fondo).
   Lo gastado se recupera primero con lo que ya llegó por transferencia y
   el resto con el efectivo; lo que sobra del efectivo es lo que va al
   Fondo. Si quedan pagos pendientes, avisa antes de cerrar. El cierre y la
   ganancia del Fondo se guardan en una sola operación, y el botón se
   bloquea mientras procesa. Un pedido cerrado ya no se edita y muestra su
   cuadre.
+- **Reabrir pedido:** si un cierre quedó mal (por ejemplo, un monto mal
+  escrito), el botón **Reabrir pedido** quita su ganancia del Fondo y lo
+  deja abierto otra vez, en una sola operación. Se corrige y se vuelve a
+  cerrar.
 - En **celular** la tabla se convierte en tarjetas: nombre del cliente
   arriba, sus productos (con el detalle `2 × $6.00`) y el subtotal abajo.
 
@@ -68,10 +72,19 @@ desde el navegador. Se publica en GitHub Pages.
   por CDN).
 
 ### Resumen (`index.html`) y Fondo (`fondo.html`)
-- Resumen: saldo del fondo, ganancia acumulada, pedidos abiertos, pagos
-  pendientes y últimos movimientos.
-- Fondo: saldo actual y movimientos (ganancia, gasto, retiro, aporte),
-  con edición y eliminación.
+- Resumen: saldo del fondo (con cuánto hay en efectivo y en la cuenta del
+  banco), ganancia acumulada, pedidos abiertos, pagos pendientes y
+  últimos movimientos.
+- Fondo: saldo total separado en **En efectivo** y **Banco**,
+  y movimientos (ganancia, gasto, retiro, aporte y **traspaso**)
+  con edición y eliminación. Cada movimiento dice dónde está el dinero.
+  - Al cerrar un pedido, su ganancia entra sola al lugar correcto: lo que
+    llegó por transferencia de más queda en la cuenta; el resto, en
+    efectivo. La nota dice de qué pedido viene.
+  - **Traspaso:** para cuando depositas efectivo en el banco o sacas del
+    cajero. No cambia el total, solo dónde está.
+  - Las ganancias son automáticas: no se editan ni se borran sueltas; se
+    corrigen reabriendo el pedido.
 
 ### Acceso
 - Login con correo y contraseña (`login.html`). Todas las páginas están
@@ -83,7 +96,7 @@ desde el navegador. Se publica en GitHub Pages.
 clientes/{id}                 nombre, telefono
 pedidos/{id}                  numero, fecha, estado, totales del cierre, resumen
 pedidos/{id}/detalle/{id}     una línea (producto) del pedido
-movimientosFondo/{id}         tipo, monto, nota, pedidoId, fecha
+movimientosFondo/{id}         tipo, monto, cuenta, nota, pedidoId, fecha
 ```
 
 **Línea de un pedido** (`pedidos/{id}/detalle`):
@@ -107,6 +120,10 @@ movimientosFondo/{id}         tipo, monto, nota, pedidoId, fecha
   transferencia, pendiente, cuánto se recupera de cada uno y dónde quedó
   la ganancia). Los pedidos cerrados antes de este cambio no lo tienen y
   solo muestran total, gasto y ganancia.
+- Cada movimiento del Fondo guarda `cuenta`: `"efectivo"` o `"banco"`
+  (en un traspaso, a dónde llegó el dinero). Los movimientos de antes no
+  la tienen y se cuentan como **efectivo**; si alguno era del banco, se
+  edita (o, si es una ganancia, se registra un traspaso).
 
 **Resumen de cada pedido** (`pedidos/{id}.resumen`): productos, unidades,
 total cobrado, por cobrar, pagos pendientes, costo personal y, por
@@ -135,6 +152,7 @@ cliente, sus unidades, total y pendiente.
   `img/iconos.svg`, con la función `icono()` de `js/iconos.js`. Van en el
   menú, en los botones principales y en las acciones de la tabla; dónde
   usar cada uno está en `GUIA-LOGO-E-ICONOS.md`.
+- **Textos cortos:** etiquetas y opciones sin explicaciones entre paréntesis. La ayuda que sí sirve (atajos de teclado, formato de Pegar lista) va en un ícono ⓘ que se abre al tocarlo.
 - Botones de acción rellenos: **azul** editar, **rojo** eliminar, **verde**
   guardar, **gris** cancelar (solo ícono, con `title` y `aria-label`).
 - Todos los colores están definidos una sola vez en `:root` de
@@ -167,14 +185,15 @@ cliente, sus unidades, total y pendiente.
 
 - ✅ Forma de pago (efectivo / transferencia) y cuadre de efectivo al
   cerrar; cierre y ganancia en una sola operación.
+- ✅ Reabrir un pedido cerrado (quita su ganancia del Fondo) y Fondo
+  separado en efectivo y cuenta del banco, con traspasos.
 
 ### Pendientes
-- **Borrar un pedido cerrado:** quitar también su ganancia del Fondo.
 - **Un pago que cubre varios pedidos:** registrar una transferencia una
   sola vez y repartirla entre pedidos (hoy se marca producto por producto
   en cada pedido).
-- **Herramientas para pedidos largos:** filtro "solo pendientes", buscador,
-  grupos contraíbles y "marcar todo pagado" por cliente.
+- **Herramientas para pedidos largos:** filtro "solo pendientes", buscador
+  y grupos contraíbles.
 - **Mantenimiento:** una sola función compartida para formatear dinero,
   guardar montos en centavos y modo sin conexión de Firebase.
 
@@ -248,6 +267,7 @@ control-ventas-temu/
     ├── login.js             Lógica de login.html
     ├── db.js                Lectura/escritura en Firestore y resumen de pedidos
     ├── cuadre.js            Cuadre del cierre: efectivo, transferencia y ganancia
+    ├── movimientos.js       Fondo: efectivo/cuenta, saldos y filas de movimientos
     ├── dashboard.js         Lógica del Resumen
     ├── pedidos.js           Captura, tabla, edición y cierre de pedidos
     ├── clientes.js          Tabla de clientes: buscar, ordenar, editar, eliminar

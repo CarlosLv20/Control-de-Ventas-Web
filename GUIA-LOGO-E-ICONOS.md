@@ -89,7 +89,7 @@ Reemplaza el `<h1>` de la tarjeta de login por:
 
 ## 4. Íconos de la interfaz
 
-13 íconos de línea: trazo 2 en una rejilla de 24 × 24, puntas redondeadas,
+14 íconos de línea: trazo 2 en una rejilla de 24 × 24, puntas redondeadas,
 el mismo estilo de la bolsa del logo. Toman el color del texto que los rodea
 (`currentColor`), así que se pintan con CSS igual que una letra.
 
@@ -107,7 +107,8 @@ el mismo estilo de la bolsa del logo. Toman el color del texto que los rodea
 | `eliminar` | Eliminar una fila |
 | `guardar` | Guardar al editar en la fila |
 | `cancelar` | Cancelar al editar en la fila |
-| `buscar` | Buscador (cuando exista) |
+| `buscar` | Buscador |
+| `ayuda` | Botón ⓘ que abre una ayuda corta junto a un campo |
 
 ### 4.1 CSS (una sola vez, en `css/styles.css`)
 

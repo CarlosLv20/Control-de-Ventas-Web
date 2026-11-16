@@ -1,12 +1,8 @@
-import { listarPedidosConResumen, listarMovimientos, calcularSaldo } from "./db.js";
+import { listarPedidosConResumen, listarMovimientos } from "./db.js";
+import { calcularSaldos, crearFilaMovimiento } from "./movimientos.js";
 
 function formatearMoneda(valor) {
   return "$" + (Number(valor) || 0).toFixed(2);
-}
-
-function etiquetaTipo(tipo) {
-  const mapa = { ganancia: "Ganancia", gasto: "Gasto", retiro: "Retiro", aporte: "Aporte" };
-  return mapa[tipo] || tipo;
 }
 
 function renderMovimientos(movimientos) {
@@ -19,15 +15,7 @@ function renderMovimientos(movimientos) {
   }
 
   for (const m of movimientos.slice(0, 8)) {
-    const esSalida = m.tipo === "gasto" || m.tipo === "retiro";
-    const fila = document.createElement("div");
-    fila.className = "fila-ledger";
-    fila.innerHTML = `
-      <span class="fila-tipo">${etiquetaTipo(m.tipo)}</span>
-      <span class="fila-nota">${m.nota || ""}</span>
-      <span class="fila-monto ${esSalida ? "rust" : "gold"}">${esSalida ? "−" : "+"} ${formatearMoneda(Math.abs(m.monto))}</span>
-    `;
-    cont.appendChild(fila);
+    cont.appendChild(crearFilaMovimiento(m));
   }
 }
 
@@ -56,8 +44,10 @@ function renderPedidosAbiertos(pedidos) {
 async function cargarDashboard() {
   const [pedidos, movimientos] = await Promise.all([listarPedidosConResumen(), listarMovimientos()]);
 
-  const saldo = calcularSaldo(movimientos);
-  document.getElementById("saldo-fondo").textContent = formatearMoneda(saldo);
+  const saldos = calcularSaldos(movimientos);
+  document.getElementById("saldo-fondo").textContent = formatearMoneda(saldos.total);
+  document.getElementById("saldo-efectivo").textContent = formatearMoneda(saldos.efectivo);
+  document.getElementById("saldo-banco").textContent = formatearMoneda(saldos.banco);
 
   const gananciaAcumulada = movimientos
     .filter(m => m.tipo === "ganancia")

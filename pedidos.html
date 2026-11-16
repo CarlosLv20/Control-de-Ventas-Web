@@ -59,6 +59,7 @@
         <h1 id="titulo-pedido">Pedido</h1>
         <p class="hero-etiqueta" id="estado-pedido" style="margin-top:6px;"></p>
         <button id="boton-eliminar-pedido" class="boton peligro" style="margin-top:14px;display:none;">Eliminar este pedido</button>
+        <button id="boton-reabrir-pedido" class="boton secundario" style="margin-top:14px;display:none;">Reabrir pedido</button>
       </header>
 
       <div class="acciones-pedido" id="acciones-pedido">
@@ -79,14 +80,14 @@
           <div class="campo">
             <label for="input-tipo-linea">Tipo</label>
             <select id="input-tipo-linea">
-              <option value="venta">Venta a un cliente</option>
-              <option value="personal">Compra personal (mía)</option>
+              <option value="venta">Venta</option>
+              <option value="personal">Compra personal</option>
             </select>
           </div>
 
           <div class="campo" id="campo-cliente">
             <label for="input-cliente">Cliente</label>
-            <input type="text" id="input-cliente" list="lista-clientes" placeholder="Escribe para buscar o crear uno nuevo">
+            <input type="text" id="input-cliente" list="lista-clientes" placeholder="Buscar o crear cliente">
             <datalist id="lista-clientes"></datalist>
             <p class="ayuda" id="ayuda-cliente"></p>
           </div>
@@ -108,30 +109,40 @@
           <div class="campo" id="campo-pagado">
             <label class="campo-checkbox">
               <input type="checkbox" id="input-pagado-ya">
-              Ya me pagó todo esto (si lo dejas sin marcar, queda como pendiente)
+              Pagado en efectivo
             </label>
           </div>
 
-          <p class="ayuda">Enter: producto → cantidad → precio → fila nueva. Ctrl + Enter guarda.</p>
           <p class="ayuda error" id="error-captura"></p>
-          <button type="submit" class="boton" id="boton-guardar-captura">Guardar productos</button>
+          <div class="acciones-form">
+            <button type="submit" class="boton" id="boton-guardar-captura">Guardar productos</button>
+            <details class="info">
+              <summary aria-label="Atajos de teclado" title="Atajos de teclado"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#ayuda"/></svg></summary>
+              <div class="info-texto"><p><kbd>Enter</kbd> pasa de producto a cantidad, a precio y a una fila nueva.</p><p><kbd>Ctrl</kbd> + <kbd>Enter</kbd> guarda.</p></div>
+            </details>
+          </div>
           <p class="mensaje-ok" id="ok-captura"></p>
         </form>
 
         <!-- Modo 2: pegar muchas líneas de golpe (WhatsApp, Excel, notas) -->
         <form id="form-pegar" style="display:none">
           <div class="campo">
-            <label for="input-pegar">Una línea por producto: cliente, producto, cantidad (opcional), precio unitario</label>
+            <div class="etiqueta-con-ayuda">
+              <label for="input-pegar">Lista de productos</label>
+              <details class="info">
+                <summary aria-label="Formato de la lista" title="Formato de la lista"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#ayuda"/></svg></summary>
+                <div class="info-texto"><p>Una línea por producto: <code>Cliente, Producto, Cantidad, Precio unitario</code>.</p><p>La cantidad es opcional (vale 1). Acepta comas, punto y coma o columnas copiadas de Excel. Los clientes nuevos se crean al guardar.</p></div>
+              </details>
+            </div>
             <textarea id="input-pegar" rows="8" placeholder="María López, Audífonos, 350&#10;María López, Funda de teléfono, 2, 120&#10;Juan Pérez, Lámpara LED, 220"></textarea>
           </div>
-          <p class="ayuda">Si no pones cantidad, se toma 1. También funciona copiando 3 o 4 columnas desde Excel. Los clientes que no existan se crean solos.</p>
           <p class="ayuda" id="resumen-pegar"></p>
           <p class="ayuda error" id="error-pegar"></p>
 
           <div class="campo">
             <label class="campo-checkbox">
               <input type="checkbox" id="input-pagado-pegar">
-              Ya me pagaron todo esto
+              Pagado en efectivo
             </label>
           </div>
 
@@ -144,12 +155,12 @@
         <h2>Cerrar pedido</h2>
         <form id="form-cierre">
           <div class="campo">
-            <label for="input-total-temu">Total gastado en Temu (todo lo pagado con tu tarjeta en este pedido)</label>
+            <label for="input-total-temu">Total gastado en Temu</label>
             <input type="number" step="0.01" min="0" inputmode="decimal" id="input-total-temu" required>
           </div>
           <div class="ledger cuadre" id="resumen-cierre"></div>
           <p class="ayuda error" id="error-cierre"></p>
-          <button type="submit" class="boton" id="boton-cerrar-pedido">Cerrar pedido y calcular ganancia</button>
+          <button type="submit" class="boton" id="boton-cerrar-pedido">Cerrar pedido</button>
         </form>
       </div>
 

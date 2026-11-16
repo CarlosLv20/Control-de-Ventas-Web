@@ -34,6 +34,10 @@
     <section class="hero-saldo">
       <p class="hero-etiqueta">Saldo actual</p>
       <p class="hero-numero" id="saldo-fondo">$0.00</p>
+      <div class="saldo-partes">
+        <p><span class="saldo-partes-etiqueta">En efectivo</span> <span class="saldo-partes-monto" id="saldo-efectivo">$0.00</span></p>
+        <p><span class="saldo-partes-etiqueta">Banco</span> <span class="saldo-partes-monto" id="saldo-banco">$0.00</span></p>
+      </div>
     </section>
 
     <div class="bloque">
@@ -42,20 +46,29 @@
         <div class="campo">
           <label for="input-tipo-movimiento">Tipo</label>
           <select id="input-tipo-movimiento">
-            <option value="gasto">Gasto (algo que salió del fondo)</option>
-            <option value="retiro">Retiro (tú o tu hermana sacan dinero)</option>
-            <option value="aporte">Aporte (metes dinero propio al fondo)</option>
+            <option value="gasto">Gasto</option>
+            <option value="retiro">Retiro</option>
+            <option value="aporte">Aporte</option>
+            <option value="traspaso">Traspaso</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="input-cuenta-movimiento" id="etiqueta-cuenta-movimiento">Cuenta</label>
+          <select id="input-cuenta-movimiento">
+            <option value="efectivo">Efectivo</option>
+            <option value="banco">Banco</option>
           </select>
         </div>
         <div class="campo">
           <label for="input-monto-movimiento">Monto</label>
-          <input type="number" step="0.01" id="input-monto-movimiento" required>
+          <input type="number" step="0.01" min="0.01" inputmode="decimal" id="input-monto-movimiento" required>
         </div>
+        <p class="ayuda error" id="error-movimiento"></p>
         <div class="campo">
           <label for="input-nota-movimiento">Nota</label>
-          <input type="text" id="input-nota-movimiento" placeholder="Ej. Comida de la salida del sábado">
+          <input type="text" id="input-nota-movimiento">
         </div>
-        <button type="submit" class="boton">Registrar</button>
+        <button type="submit" class="boton" id="boton-registrar-movimiento">Registrar</button>
       </form>
     </div>
 

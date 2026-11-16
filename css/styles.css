@@ -125,9 +125,14 @@ button, input, select {
 
 .contenido {
   flex: 1;
+  min-width: 0; /* sin esto, una tabla ancha ensancha toda la página */
   padding: 40px 48px 96px;
   max-width: 900px;
 }
+
+/* Si una tabla no cabe, se desplaza dentro de su bloque */
+#lista-lineas,
+#lista-clientes { overflow-x: auto; }
 
 .encabezado h1 {
   font-size: 1.7rem;
@@ -155,6 +160,36 @@ button, input, select {
   color: var(--accent-text);
   margin-top: 6px;
 }
+
+/* Saldo separado: cuánto está en efectivo y cuánto en la cuenta del banco */
+.saldo-partes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin-top: 12px;
+}
+
+.saldo-partes-etiqueta {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.saldo-partes-monto {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  color: var(--text);
+  margin-left: 6px;
+}
+
+/* Dónde está el dinero de un movimiento: debajo del tipo */
+.etiqueta-cuenta {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.etiqueta-cuenta.banco { color: var(--accent-text); }
 
 /* ---------- Stats ---------- */
 
@@ -538,9 +573,72 @@ button.estado-pago.pagado.transferencia:hover { background: var(--accent-hover);
   white-space: nowrap;
 }
 
-/* Cuadre del cierre */
+/* Cuadre del cierre: concepto y monto */
 .ledger.cuadre { margin-bottom: 16px; }
 .ledger.cuadre:empty { display: none; }
+.ledger.cuadre .fila-ledger,
+#resultado-cierre .fila-ledger { grid-template-columns: minmax(0, 1fr) auto; }
+.ledger.cuadre .fila-nota:empty,
+#resultado-cierre .fila-nota:empty { display: none; }
+
+/* ---------- Ayuda ⓘ: se abre al tocar el ícono ---------- */
+
+/* La ayuda se abre debajo de su fila, alineada a la izquierda, así nunca
+   se sale de la pantalla aunque el ícono quede a la derecha. */
+.acciones-form,
+.etiqueta-con-ayuda {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.info summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.info summary::-webkit-details-marker { display: none; }
+.info summary:hover,
+.info[open] summary { color: var(--accent-text); background: var(--surface); }
+.info summary:focus-visible { outline: 2px solid var(--accent-dim); }
+.info summary .icono { width: 18px; height: 18px; }
+
+.info-texto {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(320px, 100%);
+  padding: 10px 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.info-texto p + p { margin-top: 6px; }
+
+.info-texto kbd,
+.info-texto code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
 
 .ledger-subtitulo {
   margin: 0;
@@ -600,7 +698,8 @@ button.estado-pago.guardando {
   background: var(--surface);
 }
 
-.fila-edicion input {
+.fila-edicion input,
+.fila-edicion select {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);

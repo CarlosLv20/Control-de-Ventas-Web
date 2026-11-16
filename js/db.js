@@ -293,9 +293,14 @@ export async function eliminarPedido(pedidoId) {
 // ---------- Cerrar pedido y calcular ganancia ----------
 // El cierre y la ganancia del Fondo se guardan en una sola operación:
 // o quedan los dos, o ninguno.
+// La ganancia entra al Fondo separada según dónde quedó: lo que llegó por
+// transferencia de más queda en la cuenta del banco; el resto, en efectivo.
 export async function cerrarPedido(pedidoId, totalGastadoTemu) {
-  const lineas = await listarLineasPedido(pedidoId);
+  const [lineas, pedido] = await Promise.all([listarLineasPedido(pedidoId), obtenerPedido(pedidoId)]);
   const cuadre = calcularCuadre(lineas, totalGastadoTemu);
+  const nota = `Ganancia del pedido ${pedido?.numero ?? ""}`.trim();
+  const enCuenta = cuadre.gananciaEnCuenta;
+  const enEfectivo = Math.round((cuadre.ganancia - enCuenta) * 100) / 100;
 
   const lote = writeBatch(db);
   lote.update(doc(db, "pedidos", pedidoId), {
@@ -307,24 +312,49 @@ export async function cerrarPedido(pedidoId, totalGastadoTemu) {
     cuadre,
     resumen: calcularResumenPedido(lineas)
   });
-  lote.set(doc(movimientosRef), {
-    tipo: "ganancia",
-    monto: cuadre.ganancia,
-    nota: "Ganancia del pedido",
-    pedidoId,
-    fecha: serverTimestamp()
-  });
+  const partes = [["efectivo", enEfectivo], ["banco", enCuenta]].filter(([, monto]) => monto !== 0);
+  if (partes.length === 0) partes.push(["efectivo", 0]);
+  for (const [cuenta, monto] of partes) {
+    lote.set(doc(movimientosRef), {
+      tipo: "ganancia",
+      monto,
+      cuenta,
+      nota,
+      pedidoId,
+      fecha: serverTimestamp()
+    });
+  }
   await lote.commit();
 
   return cuadre;
 }
 
+// Deshace un cierre: quita del Fondo la ganancia de ese pedido y lo deja
+// abierto otra vez, en una sola operación, para corregirlo y volver a cerrar.
+export async function reabrirPedido(pedidoId) {
+  const snap = await getDocs(query(movimientosRef, where("pedidoId", "==", pedidoId)));
+  const lote = writeBatch(db);
+  snap.docs
+    .filter(d => d.data().tipo === "ganancia")
+    .forEach(d => lote.delete(d.ref));
+  lote.update(doc(db, "pedidos", pedidoId), {
+    estado: "abierto",
+    totalGastadoTemu: null,
+    costoPersonalTotal: null,
+    totalCobrado: null,
+    ganancia: null,
+    cuadre: null
+  });
+  return lote.commit();
+}
+
 // ---------- Movimientos del fondo ----------
-// tipo: 'ganancia' | 'gasto' | 'retiro' | 'aporte'
-export async function registrarMovimiento({ tipo, monto, nota = "", pedidoId = null }) {
+// tipo y cuenta: ver js/movimientos.js
+export async function registrarMovimiento({ tipo, monto, cuenta = "efectivo", nota = "", pedidoId = null }) {
   return addDoc(movimientosRef, {
     tipo,
     monto: Number(monto),
+    cuenta,
     nota,
     pedidoId,
     fecha: serverTimestamp()
@@ -350,9 +380,3 @@ export async function eliminarMovimiento(movimientoId) {
   return deleteDoc(doc(db, "movimientosFondo", movimientoId));
 }
 
-export function calcularSaldo(movimientos) {
-  return movimientos.reduce((saldo, m) => {
-    if (m.tipo === "gasto" || m.tipo === "retiro") return saldo - m.monto;
-    return saldo + m.monto; // ganancia, aporte
-  }, 0);
-}
