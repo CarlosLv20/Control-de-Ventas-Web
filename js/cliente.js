@@ -1,5 +1,6 @@
 import { obtenerCliente, listarComprasCliente } from "./db.js";
 import { icono } from "./iconos.js";
+import { calcularCuadre, metodoPagoLinea } from "./cuadre.js";
 
 const params = new URLSearchParams(location.search);
 const clienteId = params.get("id");
@@ -49,59 +50,95 @@ async function cargarFicha() {
   renderPedidosCliente(cliente, compras);
 }
 
+// Cómo se pagó cada producto: mismos nombres y colores que en Pedidos.
+const PAGO = {
+  efectivo: { texto: "Efectivo", corto: "Efectivo", clase: "pagado" },
+  transferencia: { texto: "Transferencia", corto: "Transf.", clase: "pagado transferencia" },
+  pendiente: { texto: "Pendiente", corto: "Pendiente", clase: "pendiente" }
+};
+
+function pagoLinea(l) {
+  return PAGO[metodoPagoLinea(l) || "pendiente"];
+}
+
+function textoProducto(l) {
+  const cantidad = cantidadLinea(l);
+  return cantidad > 1
+    ? `${l.producto} (${cantidad} × ${formatearMoneda(unitarioLinea(l))})`
+    : l.producto;
+}
+
+// "Efectivo $23.50 · Transferencia $8.50": solo lo que tenga monto.
+function textoFormasPago(c) {
+  return [
+    ["Efectivo", c.efectivo],
+    ["Transferencia", c.transferencia],
+    ["Pendiente", c.pendiente]
+  ].filter(([, monto]) => monto).map(([nombre, monto]) => `${nombre} ${formatearMoneda(monto)}`).join(" · ");
+}
+
+function crearFila(tipo, contenidoNota, monto, claseMonto = "") {
+  const fila = document.createElement("div");
+  fila.className = "fila-ledger";
+  const celdaTipo = document.createElement("span");
+  celdaTipo.className = "fila-tipo";
+  celdaTipo.textContent = tipo;
+  const celdaNota = document.createElement("span");
+  celdaNota.className = "fila-nota";
+  if (contenidoNota) celdaNota.appendChild(contenidoNota);
+  const celdaMonto = document.createElement("span");
+  celdaMonto.className = `fila-monto ${claseMonto}`.trim();
+  celdaMonto.textContent = formatearMoneda(monto);
+  fila.append(celdaTipo, celdaNota, celdaMonto);
+  return fila;
+}
+
 function renderPedidosCliente(cliente, compras) {
   const cont = document.getElementById("lista-pedidos-cliente");
   cont.innerHTML = "";
 
   if (compras.length === 0) {
-    cont.innerHTML = '<p class="vacio">Este cliente todavía no tiene compras registradas.</p>';
+    cont.innerHTML = '<p class="vacio">Sin compras registradas.</p>';
     return;
   }
 
   for (const c of compras) {
     const bloque = document.createElement("div");
-    bloque.style.marginBottom = "28px";
+    bloque.className = "compra-pedido";
 
     const titulo = document.createElement("h3");
-    titulo.style.fontSize = "1rem";
-    titulo.style.fontWeight = "500";
-    titulo.style.marginBottom = "10px";
-    titulo.textContent = `Pedido ${c.pedido.numero}${c.pedido.estado === "abierto" ? " (abierto)" : ""}`;
+    titulo.className = "compra-pedido-titulo";
+    titulo.textContent = `Pedido ${c.pedido.numero}`;
+    const estado = document.createElement("span");
+    estado.className = "compra-pedido-estado";
+    estado.textContent = c.pedido.estado === "cerrado" ? "Cerrado" : "Abierto";
+    titulo.append(" ", estado);
     bloque.appendChild(titulo);
 
     const ledger = document.createElement("div");
     ledger.className = "ledger";
     for (const l of c.lineas) {
-      const fila = document.createElement("div");
-      fila.className = "fila-ledger";
-      const estadoTexto = l.pagado ? "Pagado" : "Pendiente";
-      fila.innerHTML = `
-        <span class="fila-tipo"></span>
-        <span class="fila-nota"><span class="estado-pago ${l.pagado ? "pagado" : "pendiente"}">${estadoTexto}</span></span>
-        <span class="fila-monto gold">${formatearMoneda(l.precioCobrado)}</span>
-      `;
-      const cantidad = cantidadLinea(l);
-      fila.querySelector(".fila-tipo").textContent = cantidad > 1
-        ? `${l.producto} (${cantidad} × ${formatearMoneda(unitarioLinea(l))})`
-        : l.producto;
-      ledger.appendChild(fila);
+      const pago = pagoLinea(l);
+      const etiqueta = document.createElement("span");
+      etiqueta.className = `estado-pago ${pago.clase}`;
+      etiqueta.textContent = pago.texto;
+      ledger.appendChild(crearFila(textoProducto(l), etiqueta, l.precioCobrado, "gold"));
     }
+    ledger.appendChild(crearFila("Subtotal", null, c.total));
 
-    const filaTotal = document.createElement("div");
-    filaTotal.className = "fila-ledger";
-    filaTotal.innerHTML = `
-      <span class="fila-tipo">Subtotal de este pedido</span>
-      <span class="fila-nota"></span>
-      <span class="fila-monto">${formatearMoneda(c.total)}</span>
-    `;
-    ledger.appendChild(filaTotal);
-
+    const formas = textoFormasPago(calcularCuadre(c.lineas, 0));
+    if (formas) {
+      const detalle = document.createElement("p");
+      detalle.className = "compra-formas-pago";
+      detalle.textContent = formas;
+      ledger.appendChild(detalle);
+    }
     bloque.appendChild(ledger);
 
     const botonRecibo = document.createElement("button");
+    botonRecibo.type = "button";
     botonRecibo.className = "boton secundario";
-    botonRecibo.style.marginTop = "10px";
-    botonRecibo.innerHTML = `${icono("recibo")} Generar recibo PDF`;
+    botonRecibo.innerHTML = `${icono("recibo")} Recibo PDF`;
     botonRecibo.addEventListener("click", () => generarRecibo(cliente, c));
     bloque.appendChild(botonRecibo);
 
@@ -112,65 +149,89 @@ function renderPedidosCliente(cliente, compras) {
 function generarRecibo(cliente, compra) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const pagos = calcularCuadre(compra.lineas, 0);
 
   const margen = 56;
+  const derecha = 540;
   let y = 70;
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.text("Control de Ventas Online", margen, y);
+  doc.text("Control de Ventas", margen, y);
 
   y += 20;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
-  doc.text(`Recibo — Pedido ${compra.pedido.numero}`, margen, y);
+  doc.text(`Recibo · Pedido ${compra.pedido.numero}`, margen, y);
 
   y += 30;
-  doc.setFontSize(11);
   doc.text(`Cliente: ${cliente.nombre}`, margen, y);
   if (cliente.telefono) {
     y += 16;
     doc.text(`Teléfono: ${cliente.telefono}`, margen, y);
   }
   y += 16;
-  doc.text(`Fecha del pedido: ${formatearFecha(compra.pedido.fecha)}`, margen, y);
-  y += 16;
-  doc.text(`Fecha de emisión del recibo: ${new Date().toLocaleDateString("es-SV")}`, margen, y);
+  const fechaPedido = formatearFecha(compra.pedido.fecha);
+  doc.text(`${fechaPedido ? `Pedido: ${fechaPedido}   ·   ` : ""}Emitido: ${new Date().toLocaleDateString("es-SV")}`, margen, y);
+
+  // Columnas: producto | cant. | pago | p. unitario | total
+  const col = { cant: 300, pago: 330, unit: 460, total: derecha };
 
   y += 30;
   doc.setFont("helvetica", "bold");
   doc.text("Producto", margen, y);
-  doc.text("Cant.", 345, y, { align: "center" });
-  doc.text("P. unitario", 430, y, { align: "right" });
-  doc.text("Total", 500, y, { align: "right" });
+  doc.text("Cant.", col.cant, y, { align: "center" });
+  doc.text("Pago", col.pago, y);
+  doc.text("P. unitario", col.unit, y, { align: "right" });
+  doc.text("Total", col.total, y, { align: "right" });
   doc.setLineWidth(0.5);
-  doc.line(margen, y + 6, 540, y + 6);
+  doc.line(margen, y + 6, derecha, y + 6);
 
   y += 22;
   doc.setFont("helvetica", "normal");
   for (const l of compra.lineas) {
-    doc.text(doc.splitTextToSize(l.producto, 260)[0], margen, y);
-    doc.text(String(cantidadLinea(l)), 345, y, { align: "center" });
-    doc.text(formatearMoneda(unitarioLinea(l)), 430, y, { align: "right" });
-    doc.text(formatearMoneda(l.precioCobrado), 500, y, { align: "right" });
-    y += 20;
+    // Los nombres largos siguen en la línea de abajo en lugar de cortarse.
+    const renglones = doc.splitTextToSize(l.producto, 215);
+    doc.text(renglones, margen, y);
+    doc.text(String(cantidadLinea(l)), col.cant, y, { align: "center" });
+    doc.text(pagoLinea(l).corto, col.pago, y);
+    doc.text(formatearMoneda(unitarioLinea(l)), col.unit, y, { align: "right" });
+    doc.text(formatearMoneda(l.precioCobrado), col.total, y, { align: "right" });
+    y += 20 + (renglones.length - 1) * 13;
   }
 
   y += 6;
-  doc.line(margen, y, 540, y);
+  doc.line(margen, y, derecha, y);
   y += 22;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.text("Total", margen, y);
-  doc.text(formatearMoneda(compra.total), 500, y, { align: "right" });
+  doc.text(formatearMoneda(compra.total), col.total, y, { align: "right" });
 
-  if (compra.pendiente > 0) {
-    y += 22;
-    doc.setFontSize(11);
-    doc.setTextColor(180, 60, 40);
-    doc.text(`Pendiente de pago: ${formatearMoneda(compra.pendiente)}`, margen, y);
-    doc.setTextColor(0, 0, 0);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  for (const [nombre, monto] of [
+    ["Pagado en efectivo", pagos.efectivo],
+    ["Pagado por transferencia", pagos.transferencia]
+  ]) {
+    if (!monto) continue;
+    y += 18;
+    doc.text(nombre, margen, y);
+    doc.text(formatearMoneda(monto), col.total, y, { align: "right" });
   }
+
+  y += 24;
+  doc.setFont("helvetica", "bold");
+  if (compra.pendiente > 0) {
+    doc.setTextColor(180, 60, 40);
+    doc.text("Pendiente", margen, y);
+    doc.text(formatearMoneda(compra.pendiente), col.total, y, { align: "right" });
+  } else {
+    doc.setTextColor(39, 120, 70);
+    doc.text("Saldo", margen, y);
+    doc.text("Pagado", col.total, y, { align: "right" });
+  }
+  doc.setTextColor(0, 0, 0);
 
   const nombreArchivo = `recibo-pedido-${compra.pedido.numero}-${cliente.nombre.replace(/\s+/g, "-")}.pdf`;
   doc.save(nombreArchivo);

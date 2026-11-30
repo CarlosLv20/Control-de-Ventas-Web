@@ -573,6 +573,32 @@ button.estado-pago.pagado.transferencia:hover { background: var(--accent-hover);
   white-space: nowrap;
 }
 
+/* Ficha del cliente: compras por pedido */
+.compra-pedido { margin-bottom: 28px; }
+
+.compra-pedido-titulo {
+  font-size: 1rem;
+  font-weight: 500;
+  margin-bottom: 10px;
+}
+
+.compra-pedido-estado {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.compra-formas-pago {
+  padding: 8px 4px 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.compra-pedido .boton { margin-top: 10px; }
+
 /* Cuadre del cierre: concepto y monto */
 .ledger.cuadre { margin-bottom: 16px; }
 .ledger.cuadre:empty { display: none; }
@@ -1073,6 +1099,15 @@ button.estado-pago.guardando {
   .tabla-pedido tr.subtotal .num { font-size: 1rem; }
   .tabla-pedido tr.subtotal .estado { grid-column: 1 / -1; text-align: right; }
   .tabla-pedido tr.subtotal .cobrar-todo { margin-left: auto; }
+
+  /* Ficha del cliente: producto y monto arriba, forma de pago debajo */
+  .compra-pedido .fila-ledger {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .compra-pedido .fila-nota { grid-column: 1; grid-row: 2; }
+  .compra-pedido .fila-nota:empty { display: none; }
+  .compra-pedido .fila-monto { grid-column: 2; grid-row: 1; }
 
   /* Cuadre del cierre: la nota va debajo del concepto */
   .ledger.cuadre .fila-ledger,

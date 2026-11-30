@@ -66,10 +66,14 @@ desde el navegador. Se publica en GitHub Pages.
   conexión, el cambio se deshace y aparece un aviso.
 - En **celular** cada cliente es una tarjeta: nombre y deuda arriba;
   teléfono, pedidos y total comprado abajo, con los botones a la derecha.
-- Ficha de cada cliente (clic en su nombre): compras agrupadas por pedido,
-  total comprado, total pendiente y **recibo en PDF** por pedido, con las
-  columnas producto, cantidad, precio unitario y total (librería jsPDF
-  por CDN).
+- Ficha de cada cliente (clic en su nombre): compras agrupadas por pedido
+  (abierto o cerrado), con la **forma de pago** de cada producto
+  (Efectivo, Transferencia o Pendiente), el subtotal y cuánto se pagó de
+  cada forma; total comprado y pendiente.
+- **Recibo en PDF** por pedido (librería jsPDF por CDN): producto,
+  cantidad, **pago**, precio unitario y total; debajo, lo pagado en
+  efectivo y por transferencia, y el saldo (**Pagado** o **Pendiente**).
+  Los nombres largos siguen en la línea de abajo.
 
 ### Resumen (`index.html`) y Fondo (`fondo.html`)
 - Resumen: saldo del fondo (con cuánto hay en efectivo y en la cuenta del
