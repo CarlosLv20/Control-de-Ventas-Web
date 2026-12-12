@@ -1,15 +1,25 @@
 import {
   listarMovimientos, registrarMovimiento, actualizarMovimiento, eliminarMovimiento
 } from "./db.js";
-import { calcularSaldos, crearFilaMovimiento, cuentaMovimiento } from "./movimientos.js";
-import { mostrarAviso, AVISO_CONEXION } from "./comun.js";
+import {
+  calcularSaldos, cuentaMovimiento, esSalida, etiquetaTipo, textoCuenta, efectoEnCuenta
+} from "./movimientos.js";
+import { mostrarAviso, AVISO_CONEXION, crearCelda } from "./comun.js";
 
 function formatearMoneda(valor) {
   return "$" + (Number(valor) || 0).toFixed(2);
 }
 
+function formatearFechaCorta(fecha) {
+  if (!fecha || !fecha.toDate) return "";
+  return fecha.toDate().toLocaleDateString("es-SV", { day: "numeric", month: "short", year: "numeric" });
+}
+
 let movimientoEnEdicionId = null;
 let movimientosCache = [];
+
+const filtroCuenta = document.getElementById("filtro-cuenta");
+const filtroTipo = document.getElementById("filtro-tipo");
 
 async function cargarFondo() {
   movimientosCache = await listarMovimientos();
@@ -19,7 +29,7 @@ async function cargarFondo() {
   document.getElementById("saldo-efectivo").textContent = formatearMoneda(saldos.efectivo);
   document.getElementById("saldo-banco").textContent = formatearMoneda(saldos.banco);
 
-  renderMovimientos(movimientosCache);
+  renderMovimientos();
 }
 
 function crearBotonMini(texto, alHacerClic, peligro = false) {
@@ -31,55 +41,90 @@ function crearBotonMini(texto, alHacerClic, peligro = false) {
   return boton;
 }
 
-function renderMovimientos(movimientos) {
-  const cont = document.getElementById("lista-movimientos");
-  cont.innerHTML = "";
+// Un traspaso toca las dos cuentas: aparece al filtrar por cualquiera.
+function pasaFiltros(m) {
+  const cuenta = filtroCuenta.value;
+  const tipo = filtroTipo.value;
+  if (tipo && m.tipo !== tipo) return false;
+  if (cuenta && m.tipo !== "traspaso" && cuentaMovimiento(m) !== cuenta) return false;
+  return true;
+}
 
-  if (movimientos.length === 0) {
-    cont.innerHTML = '<p class="vacio">Todavía no hay movimientos registrados.</p>';
-    return;
+// Monto con signo y color. Con una cuenta elegida, el traspaso muestra si
+// entró o salió de esa cuenta.
+function crearCeldaMonto(m) {
+  const monto = Math.abs(Number(m.monto) || 0);
+  const cuenta = filtroCuenta.value;
+  let clase = "gold", signo = "+";
+  if (m.tipo === "traspaso" && !cuenta) { clase = ""; signo = "⇄"; }
+  else if (m.tipo === "traspaso") { if (efectoEnCuenta(m, cuenta) < 0) { clase = "rust"; signo = "−"; } }
+  else if (esSalida(m) || Number(m.monto) < 0) { clase = "rust"; signo = "−"; }
+  return crearCelda(`num monto ${clase}`.trim(), `${signo} ${formatearMoneda(monto)}`);
+}
+
+function crearCeldaNota(m) {
+  if (m.tipo === "ganancia" && m.pedidoId) {
+    const a = document.createElement("a");
+    a.href = `pedidos.html?id=${m.pedidoId}`;
+    a.className = "enlace-nombre";
+    a.textContent = m.nota || "Ver pedido";
+    return crearCelda("nota", a);
+  }
+  return crearCelda(`nota${m.nota ? "" : " sin-dato"}`, m.nota || "—");
+}
+
+function crearCeldaTipo(m) {
+  const celda = crearCelda("tipo", etiquetaTipo(m.tipo));
+  celda.classList.add(`tipo-${m.tipo}`);
+  return celda;
+}
+
+function crearFila(m) {
+  const fila = document.createElement("tr");
+  fila.className = "fila-movimiento";
+  const cuenta = cuentaMovimiento(m);
+  const fecha = formatearFechaCorta(m.fecha);
+
+  const acciones = crearCelda("acciones");
+  // La ganancia la crea el cierre del pedido: no se edita ni se borra suelta,
+  // porque descuadraría ese pedido. Para corregirla se reabre el pedido.
+  if (m.tipo === "ganancia") {
+    acciones.appendChild(Object.assign(document.createElement("span"), {
+      className: "automatico", textContent: "Automático"
+    }));
+  } else {
+    const grupo = document.createElement("div");
+    grupo.className = "fila-acciones";
+    grupo.append(
+      crearBotonMini("Editar", () => {
+        movimientoEnEdicionId = m.id;
+        renderMovimientos();
+      }),
+      crearBotonMini("Eliminar", () => eliminar(m), true)
+    );
+    acciones.appendChild(grupo);
   }
 
-  for (const m of movimientos) {
-    if (m.id === movimientoEnEdicionId) {
-      cont.appendChild(crearFormularioEdicion(m));
-      continue;
-    }
+  fila.append(
+    crearCelda("fecha", fecha),
+    crearCeldaTipo(m),
+    crearCelda(`cuenta cuenta-${cuenta}`, textoCuenta(m)),
+    crearCeldaNota(m),
+    crearCeldaMonto(m),
+    acciones,
+    crearCelda("detalle-movil", [textoCuenta(m), fecha].filter(Boolean).join(" · "))
+  );
+  return fila;
+}
 
-    const fila = crearFilaMovimiento(m);
-
-    // Los movimientos de tipo "ganancia" los genera el cierre de un pedido
-    // automáticamente — no se editan ni se borran sueltos, porque
-    // descuadrarían la ganancia ya calculada de ese pedido. Para corregirlos,
-    // se reabre el pedido.
-    if (m.tipo !== "ganancia") {
-      const acciones = document.createElement("div");
-      acciones.className = "fila-acciones";
-      acciones.append(
-        crearBotonMini("Editar", () => {
-          movimientoEnEdicionId = m.id;
-          renderMovimientos(movimientosCache);
-        }),
-        crearBotonMini("Eliminar", async () => {
-          if (!confirm("¿Eliminar este movimiento del fondo?")) return;
-          try {
-            await eliminarMovimiento(m.id);
-            await cargarFondo();
-          } catch (err) {
-            console.error("Error eliminando el movimiento:", err);
-            mostrarAviso(AVISO_CONEXION);
-          }
-        }, true)
-      );
-      fila.appendChild(acciones);
-    } else {
-      const etiqueta = document.createElement("span");
-      etiqueta.className = "fila-nota";
-      etiqueta.textContent = "Automático";
-      fila.appendChild(etiqueta);
-    }
-
-    cont.appendChild(fila);
+async function eliminar(m) {
+  if (!confirm("¿Eliminar este movimiento del Fondo?")) return;
+  try {
+    await eliminarMovimiento(m.id);
+    await cargarFondo();
+  } catch (err) {
+    console.error("Error eliminando el movimiento:", err);
+    mostrarAviso(AVISO_CONEXION);
   }
 }
 
@@ -98,30 +143,40 @@ function llenarOpcionesCuenta(select, tipo, valor) {
   if (valor) select.value = valor;
 }
 
-function crearFormularioEdicion(m) {
-  const fila = document.createElement("div");
-  fila.className = "fila-edicion";
-
-  const inputMonto = document.createElement("input");
-  inputMonto.type = "number";
-  inputMonto.step = "0.01";
-  inputMonto.min = "0.01";
-  inputMonto.value = m.monto;
-  inputMonto.placeholder = "Monto";
-  inputMonto.setAttribute("aria-label", "Monto");
+// Edición en la misma fila: cuenta, nota y monto. Fecha y tipo no cambian.
+function crearFilaEdicion(m) {
+  const fila = document.createElement("tr");
+  fila.className = "fila-movimiento editando";
 
   const selectCuenta = document.createElement("select");
+  selectCuenta.className = "celda";
   selectCuenta.setAttribute("aria-label", "Cuenta");
   llenarOpcionesCuenta(selectCuenta, m.tipo, cuentaMovimiento(m));
 
   const inputNota = document.createElement("input");
+  inputNota.className = "celda";
   inputNota.value = m.nota || "";
   inputNota.placeholder = "Nota";
   inputNota.setAttribute("aria-label", "Nota");
 
-  const botonGuardar = crearBotonMini("Guardar", async () => {
+  const inputMonto = document.createElement("input");
+  inputMonto.className = "celda num";
+  inputMonto.type = "number";
+  inputMonto.step = "0.01";
+  inputMonto.min = "0.01";
+  inputMonto.inputMode = "decimal";
+  inputMonto.value = m.monto;
+  inputMonto.setAttribute("aria-label", "Monto");
+
+  const cancelar = () => {
+    movimientoEnEdicionId = null;
+    renderMovimientos();
+  };
+
+  const guardar = async () => {
     const monto = Number(inputMonto.value);
     if (!Number.isFinite(monto) || monto <= 0) {
+      inputMonto.classList.add("invalida");
       mostrarAviso("Escribe un monto mayor que cero.");
       inputMonto.focus();
       return;
@@ -136,16 +191,110 @@ function crearFormularioEdicion(m) {
       mostrarAviso(AVISO_CONEXION);
       botonGuardar.disabled = false;
     }
-  });
+  };
 
-  const botonCancelar = crearBotonMini("Cancelar", () => {
-    movimientoEnEdicionId = null;
-    renderMovimientos(movimientosCache);
-  });
+  const botonGuardar = crearBotonMini("Guardar", guardar);
+  for (const campo of [inputNota, inputMonto]) {
+    campo.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); guardar(); }
+      if (e.key === "Escape") cancelar();
+    });
+  }
 
-  fila.append(inputMonto, selectCuenta, inputNota, botonGuardar, botonCancelar);
+  const acciones = document.createElement("div");
+  acciones.className = "fila-acciones";
+  acciones.append(botonGuardar, crearBotonMini("Cancelar", cancelar));
+
+  fila.append(
+    crearCelda("fecha", formatearFechaCorta(m.fecha)),
+    crearCeldaTipo(m),
+    crearCelda("cuenta", selectCuenta),
+    crearCelda("nota", inputNota),
+    crearCelda("monto", inputMonto),
+    crearCelda("acciones", acciones)
+  );
+  setTimeout(() => inputMonto.focus());
   return fila;
 }
+
+// Fecha · Tipo · Cuenta · Nota · Monto · acciones, con entradas, salidas y
+// neto de lo filtrado en el pie.
+function crearTablaMovimientos(movimientos) {
+  const tabla = document.createElement("table");
+  tabla.className = "tabla-pedido tabla-movimientos";
+
+  const thead = document.createElement("thead");
+  const encabezado = document.createElement("tr");
+  for (const [texto, clase] of [["Fecha"], ["Tipo"], ["Cuenta"], ["Nota"], ["Monto", "num"], [""]]) {
+    const th = document.createElement("th");
+    if (clase) th.className = clase;
+    th.textContent = texto;
+    encabezado.appendChild(th);
+  }
+  thead.appendChild(encabezado);
+  tabla.appendChild(thead);
+
+  const cuerpo = document.createElement("tbody");
+  for (const m of movimientos) {
+    cuerpo.appendChild(m.id === movimientoEnEdicionId ? crearFilaEdicion(m) : crearFila(m));
+  }
+  tabla.appendChild(cuerpo);
+
+  const cuenta = filtroCuenta.value || null;
+  let entradas = 0, salidas = 0;
+  for (const m of movimientos) {
+    const efecto = efectoEnCuenta(m, cuenta);
+    if (efecto > 0) entradas += efecto; else salidas -= efecto;
+  }
+  const neto = entradas - salidas;
+
+  const pie = document.createElement("tfoot");
+  const filaPie = document.createElement("tr");
+  const etiqueta = crearCelda("", `${movimientos.length} ${movimientos.length === 1 ? "movimiento" : "movimientos"}`);
+  etiqueta.colSpan = 3;
+  const totales = crearCelda("totales");
+  totales.colSpan = 3;
+  for (const [nombre, monto, clase] of [
+    ["Entró", entradas, "gold"],
+    ["Salió", salidas, "rust"],
+    ["Neto", neto, neto < 0 ? "rust" : ""]
+  ]) {
+    const parte = document.createElement("span");
+    parte.className = "total-parte";
+    const n = document.createElement("span");
+    n.className = "total-nombre";
+    n.textContent = nombre;
+    const v = document.createElement("span");
+    v.className = `num ${clase}`.trim();
+    v.textContent = nombre === "Neto" && neto < 0 ? `− ${formatearMoneda(-neto)}` : formatearMoneda(monto);
+    parte.append(n, v);
+    totales.appendChild(parte);
+  }
+  filaPie.append(etiqueta, totales);
+  pie.appendChild(filaPie);
+  tabla.appendChild(pie);
+  return tabla;
+}
+
+function renderMovimientos() {
+  const cont = document.getElementById("lista-movimientos");
+  cont.innerHTML = "";
+
+  if (movimientosCache.length === 0) {
+    cont.innerHTML = '<p class="vacio">Sin movimientos.</p>';
+    return;
+  }
+
+  const filtrados = movimientosCache.filter(pasaFiltros);
+  if (filtrados.length === 0) {
+    cont.innerHTML = '<p class="vacio">Sin movimientos con estos filtros.</p>';
+    return;
+  }
+  cont.appendChild(crearTablaMovimientos(filtrados));
+}
+
+filtroCuenta.addEventListener("change", renderMovimientos);
+filtroTipo.addEventListener("change", renderMovimientos);
 
 const selectTipo = document.getElementById("input-tipo-movimiento");
 const selectCuentaNuevo = document.getElementById("input-cuenta-movimiento");

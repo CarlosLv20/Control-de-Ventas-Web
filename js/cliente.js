@@ -1,6 +1,7 @@
 import { obtenerCliente, listarComprasCliente } from "./db.js";
 import { icono } from "./iconos.js";
 import { calcularCuadre, metodoPagoLinea } from "./cuadre.js";
+import { crearCelda } from "./comun.js";
 
 const params = new URLSearchParams(location.search);
 const clienteId = params.get("id");
@@ -18,6 +19,11 @@ function unitarioLinea(l) {
   return l.precioUnitario != null
     ? Number(l.precioUnitario)
     : (Number(l.precioCobrado) || 0) / cantidadLinea(l);
+}
+
+function formatearFechaCorta(fecha) {
+  if (!fecha || !fecha.toDate) return "";
+  return fecha.toDate().toLocaleDateString("es-SV", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function formatearFecha(timestamp) {
@@ -45,7 +51,10 @@ async function cargarFicha() {
   const totalComprado = compras.reduce((s, c) => s + c.total, 0);
   const totalPendiente = compras.reduce((s, c) => s + c.pendiente, 0);
   document.getElementById("total-comprado").textContent = formatearMoneda(totalComprado);
-  document.getElementById("total-pendiente").textContent = formatearMoneda(totalPendiente);
+  document.getElementById("total-pagado").textContent = formatearMoneda(totalComprado - totalPendiente);
+  const pendiente = document.getElementById("total-pendiente");
+  pendiente.textContent = formatearMoneda(totalPendiente);
+  pendiente.classList.toggle("pendiente", totalPendiente > 0);
 
   renderPedidosCliente(cliente, compras);
 }
@@ -61,36 +70,69 @@ function pagoLinea(l) {
   return PAGO[metodoPagoLinea(l) || "pendiente"];
 }
 
-function textoProducto(l) {
-  const cantidad = cantidadLinea(l);
-  return cantidad > 1
-    ? `${l.producto} (${cantidad} × ${formatearMoneda(unitarioLinea(l))})`
-    : l.producto;
-}
+// Producto · Cant. · Precio · Total · Pago, con subtotal y formas de pago en el pie.
+function crearTablaCompra(c) {
+  const tabla = document.createElement("table");
+  tabla.className = "tabla-pedido tabla-compras";
 
-// "Efectivo $23.50 · Transferencia $8.50": solo lo que tenga monto.
-function textoFormasPago(c) {
-  return [
-    ["Efectivo", c.efectivo],
-    ["Transferencia", c.transferencia],
-    ["Pendiente", c.pendiente]
-  ].filter(([, monto]) => monto).map(([nombre, monto]) => `${nombre} ${formatearMoneda(monto)}`).join(" · ");
-}
+  const thead = document.createElement("thead");
+  const encabezado = document.createElement("tr");
+  for (const [texto, clase] of [["Producto"], ["Cant.", "num"], ["Precio", "num"], ["Total", "num"], ["Pago"]]) {
+    const th = document.createElement("th");
+    if (clase) th.className = clase;
+    th.textContent = texto;
+    encabezado.appendChild(th);
+  }
+  thead.appendChild(encabezado);
+  tabla.appendChild(thead);
 
-function crearFila(tipo, contenidoNota, monto, claseMonto = "") {
-  const fila = document.createElement("div");
-  fila.className = "fila-ledger";
-  const celdaTipo = document.createElement("span");
-  celdaTipo.className = "fila-tipo";
-  celdaTipo.textContent = tipo;
-  const celdaNota = document.createElement("span");
-  celdaNota.className = "fila-nota";
-  if (contenidoNota) celdaNota.appendChild(contenidoNota);
-  const celdaMonto = document.createElement("span");
-  celdaMonto.className = `fila-monto ${claseMonto}`.trim();
-  celdaMonto.textContent = formatearMoneda(monto);
-  fila.append(celdaTipo, celdaNota, celdaMonto);
-  return fila;
+  const cuerpo = document.createElement("tbody");
+  for (const l of c.lineas) {
+    const pago = pagoLinea(l);
+    const etiqueta = document.createElement("span");
+    etiqueta.className = `estado-pago ${pago.clase}`;
+    etiqueta.textContent = pago.texto;
+    const cantidad = cantidadLinea(l);
+
+    const fila = document.createElement("tr");
+    fila.className = "fila-compra";
+    fila.append(
+      crearCelda("producto", l.producto),
+      crearCelda("num cant", String(cantidad)),
+      crearCelda("num unit", formatearMoneda(unitarioLinea(l))),
+      crearCelda("num total-linea", formatearMoneda(l.precioCobrado)),
+      crearCelda("pago", etiqueta),
+      crearCelda("detalle-movil", `${cantidad} × ${formatearMoneda(unitarioLinea(l))}`)
+    );
+    cuerpo.appendChild(fila);
+  }
+  tabla.appendChild(cuerpo);
+
+  // Pie: subtotal y cuánto se pagó de cada forma (solo lo que tenga monto).
+  const pagos = calcularCuadre(c.lineas, 0);
+  const pie = document.createElement("tfoot");
+  const filaSubtotal = document.createElement("tr");
+  filaSubtotal.className = "fila-subtotal";
+  const etiqueta = crearCelda("", "Subtotal");
+  etiqueta.colSpan = 3;
+  filaSubtotal.append(etiqueta, crearCelda("num", formatearMoneda(c.total)), crearCelda());
+  pie.appendChild(filaSubtotal);
+
+  for (const [nombre, monto, clase] of [
+    ["Efectivo", pagos.efectivo, ""],
+    ["Transferencia", pagos.transferencia, ""],
+    ["Pendiente", pagos.pendiente, "pendiente"]
+  ]) {
+    if (!monto) continue;
+    const fila = document.createElement("tr");
+    fila.className = `fila-forma-pago ${clase}`.trim();
+    const nombreCelda = crearCelda("", nombre);
+    nombreCelda.colSpan = 3;
+    fila.append(nombreCelda, crearCelda("num", formatearMoneda(monto)), crearCelda());
+    pie.appendChild(fila);
+  }
+  tabla.appendChild(pie);
+  return tabla;
 }
 
 function renderPedidosCliente(cliente, compras) {
@@ -106,34 +148,25 @@ function renderPedidosCliente(cliente, compras) {
     const bloque = document.createElement("div");
     bloque.className = "compra-pedido";
 
+    const cerrado = c.pedido.estado === "cerrado";
     const titulo = document.createElement("h3");
     titulo.className = "compra-pedido-titulo";
-    titulo.textContent = `Pedido ${c.pedido.numero}`;
+    const enlace = document.createElement("a");
+    enlace.href = `pedidos.html?id=${c.pedido.id}`;
+    enlace.className = "enlace-nombre";
+    enlace.textContent = `Pedido ${c.pedido.numero}`;
     const estado = document.createElement("span");
-    estado.className = "compra-pedido-estado";
-    estado.textContent = c.pedido.estado === "cerrado" ? "Cerrado" : "Abierto";
-    titulo.append(" ", estado);
-    bloque.appendChild(titulo);
-
-    const ledger = document.createElement("div");
-    ledger.className = "ledger";
-    for (const l of c.lineas) {
-      const pago = pagoLinea(l);
-      const etiqueta = document.createElement("span");
-      etiqueta.className = `estado-pago ${pago.clase}`;
-      etiqueta.textContent = pago.texto;
-      ledger.appendChild(crearFila(textoProducto(l), etiqueta, l.precioCobrado, "gold"));
+    estado.className = `estado-pedido ${cerrado ? "cerrado" : "abierto"}`;
+    estado.textContent = cerrado ? "Cerrado" : "Abierto";
+    titulo.append(enlace, " ", estado);
+    const fecha = formatearFechaCorta(c.pedido.fecha);
+    if (fecha) {
+      const spanFecha = document.createElement("span");
+      spanFecha.className = "compra-pedido-fecha";
+      spanFecha.textContent = fecha;
+      titulo.appendChild(spanFecha);
     }
-    ledger.appendChild(crearFila("Subtotal", null, c.total));
-
-    const formas = textoFormasPago(calcularCuadre(c.lineas, 0));
-    if (formas) {
-      const detalle = document.createElement("p");
-      detalle.className = "compra-formas-pago";
-      detalle.textContent = formas;
-      ledger.appendChild(detalle);
-    }
-    bloque.appendChild(ledger);
+    bloque.append(titulo, crearTablaCompra(c));
 
     const botonRecibo = document.createElement("button");
     botonRecibo.type = "button";

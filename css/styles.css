@@ -132,7 +132,10 @@ button, input, select {
 
 /* Si una tabla no cabe, se desplaza dentro de su bloque */
 #lista-lineas,
-#lista-clientes { overflow-x: auto; }
+#lista-clientes,
+#lista-pedidos,
+#lista-pedidos-abiertos,
+#lista-deudores { overflow-x: auto; }
 
 .encabezado h1 {
   font-size: 1.7rem;
@@ -424,6 +427,35 @@ a.fila-ledger.fila-link:hover {
 .tabla-clientes .pendiente { color: var(--pendiente); }
 .tabla-clientes .al-dia { color: var(--pagado-hover); font-family: var(--font-body); }
 
+/* Tablas de la lista de Pedidos y del Resumen: toda la fila abre su destino */
+.tabla-resumen .fila-resumen { cursor: pointer; }
+.tabla-resumen .fila-resumen:hover td { background: var(--surface); }
+.tabla-resumen .principal { white-space: nowrap; font-family: var(--font-display); }
+.tabla-resumen .principal .estado-pedido { display: none; }
+.tabla-resumen .fecha { white-space: nowrap; color: var(--text-muted); }
+.tabla-resumen .por-cobrar { color: var(--pendiente); }
+.tabla-resumen .al-dia,
+.tabla-resumen .sin-dato { color: var(--text-muted); }
+.tabla-resumen .gold { color: var(--accent-text); }
+.tabla-resumen tfoot td {
+  background: var(--surface-raised);
+  font-weight: 600;
+}
+.tabla-resumen tfoot .num { font-weight: 500; } /* DM Mono solo viene en 400 y 500 */
+
+.estado-pedido {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.estado-pedido.abierto { background: var(--accent-dim); color: var(--accent-text); }
+.estado-pedido.cerrado { background: var(--surface-raised); color: var(--text-muted); }
+
 .grupo-nombre {
   font-family: var(--font-display);
   font-size: 0.98rem;
@@ -580,24 +612,65 @@ button.estado-pago.pagado.transferencia:hover { background: var(--accent-hover);
   font-size: 1rem;
   font-weight: 500;
   margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.compra-pedido-estado {
-  margin-left: 6px;
+.compra-pedido-fecha {
+  margin-left: auto;
   color: var(--text-muted);
   font-family: var(--font-body);
   font-size: 0.8rem;
   font-weight: 400;
 }
 
-.compra-formas-pago {
-  padding: 8px 4px 0;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-}
-
 .compra-pedido .boton { margin-top: 10px; }
+
+/* Fondo: tabla de movimientos */
+.tabla-movimientos .fecha { white-space: nowrap; color: var(--text-muted); }
+.tabla-movimientos .tipo { font-family: var(--font-display); white-space: nowrap; }
+.tabla-movimientos .cuenta { white-space: nowrap; color: var(--text-muted); }
+.tabla-movimientos .cuenta-banco { color: var(--accent-text); }
+.tabla-movimientos .sin-dato { color: var(--text-muted); }
+.tabla-movimientos .gold { color: var(--accent-text); }
+.tabla-movimientos .acciones { width: 1%; white-space: nowrap; }
+.tabla-movimientos .fila-acciones { margin-left: 0; justify-content: flex-end; }
+.tabla-movimientos .automatico { color: var(--text-muted); font-size: 0.8rem; }
+.tabla-movimientos .fila-movimiento:hover td { background: var(--surface); }
+.tabla-movimientos .editando td { background: var(--surface-raised); }
+.tabla-movimientos .editando .monto input { width: 110px; }
+.tabla-movimientos .editando .nota input { min-width: 150px; }
+.tabla-movimientos .editando .cuenta select { min-width: 130px; }
+.tabla-pedido select.celda {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--accent-dim);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+}
+.tabla-movimientos tfoot .totales { text-align: right; }
+.tabla-movimientos .total-parte { display: inline-flex; gap: 6px; margin-left: 18px; white-space: nowrap; }
+.tabla-movimientos .total-nombre { color: var(--text-muted); font-weight: 400; }
+
+/* Ficha del cliente: compras de cada pedido en tabla */
+/* Mismo ancho de columnas en todos los pedidos */
+.tabla-compras th:nth-child(2) { width: 64px; }
+.tabla-compras th:nth-child(3),
+.tabla-compras th:nth-child(4) { width: 96px; }
+.tabla-compras th:nth-child(5) { width: 128px; }
+.tabla-compras .total-linea { color: var(--accent-text); }
+.tabla-compras .fila-compra:hover td { background: var(--surface); }
+.tabla-compras tfoot .fila-forma-pago td {
+  background: var(--surface);
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+.tabla-compras tfoot .fila-forma-pago.pendiente td { color: var(--pendiente); }
+.stat-numero.pendiente { color: var(--pendiente); }
 
 /* Cuadre del cierre: concepto y monto */
 .ledger.cuadre { margin-bottom: 16px; }
@@ -1030,6 +1103,69 @@ button.estado-pago.guardando {
   .tabla-pedido .fila-linea.editando .col-boton:nth-last-child(2) { grid-column: 3; }
   .tabla-pedido .fila-linea.editando .col-boton:last-child { grid-column: 4; }
 
+  /* Tablas de Pedidos y Resumen → tarjetas: nombre y monto arriba, detalle y saldo abajo */
+  .tabla-resumen .fila-resumen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    align-items: baseline;
+    padding: 12px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabla-resumen .fila-resumen td { width: auto; padding: 0; background: none; }
+  .tabla-resumen .fila-resumen:hover td { background: none; }
+  .tabla-resumen .fila-resumen .fecha,
+  .tabla-resumen .fila-resumen .clientes,
+  .tabla-resumen .fila-resumen .unidades,
+  .tabla-resumen .fila-resumen .pedidos,
+  .tabla-resumen .fila-resumen .estado-col,
+  .tabla-resumen .fila-resumen .al-dia,
+  .tabla-resumen .fila-resumen .sin-dato { display: none; }
+  .tabla-resumen .principal { grid-column: 1; grid-row: 1; white-space: normal; }
+  .tabla-resumen .principal .estado-pedido { display: inline-block; margin-left: 6px; }
+  .tabla-resumen .fila-resumen .vendido { grid-column: 2; grid-row: 1; }
+  .tabla-resumen .fila-resumen .detalle-movil {
+    display: block;
+    grid-column: 1;
+    grid-row: 2;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .tabla-resumen .fila-resumen .por-cobrar,
+  .tabla-resumen .fila-resumen .ganancia { grid-column: 2; font-size: 0.85rem; }
+  .tabla-pedidos .fila-resumen .por-cobrar::before { content: "Por cobrar "; }
+  .tabla-pedidos .fila-resumen .ganancia::before { content: "Ganancia "; }
+  .tabla-pedidos .fila-resumen .por-cobrar::before,
+  .tabla-pedidos .fila-resumen .ganancia::before {
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+  }
+  .tabla-deudores .fila-resumen .por-cobrar { grid-row: 1; font-size: 0.95rem; }
+
+  .tabla-resumen tfoot tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-top: 12px;
+    padding: 12px 10px;
+    background: var(--surface-raised);
+    border-radius: 6px;
+  }
+  .tabla-resumen tfoot td { width: auto; padding: 0; background: none; }
+  .tabla-resumen tfoot td:empty { display: none; }
+  .tabla-pedidos tfoot .vendido::before { content: "Vendido "; }
+  .tabla-pedidos tfoot .por-cobrar::before { content: "Por cobrar "; }
+  .tabla-pedidos tfoot .ganancia::before { content: "Ganancia "; }
+  .tabla-deudores tfoot .por-cobrar::before { content: "Total "; }
+  .tabla-pedidos tfoot .num::before,
+  .tabla-deudores tfoot .num::before {
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-weight: 400;
+  }
+
   /* Tabla de clientes → tarjetas: nombre y lo que debe arriba, detalle y botones abajo */
   .tabla-clientes .fila-cliente {
     display: grid;
@@ -1100,14 +1236,73 @@ button.estado-pago.guardando {
   .tabla-pedido tr.subtotal .estado { grid-column: 1 / -1; text-align: right; }
   .tabla-pedido tr.subtotal .cobrar-todo { margin-left: auto; }
 
-  /* Ficha del cliente: producto y monto arriba, forma de pago debajo */
-  .compra-pedido .fila-ledger {
+  /* Ficha del cliente → tarjetas: producto y total arriba, cantidad y pago debajo */
+  .tabla-compras .fila-compra {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 12px;
+    gap: 4px 12px;
+    align-items: center;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--border);
   }
-  .compra-pedido .fila-nota { grid-column: 1; grid-row: 2; }
-  .compra-pedido .fila-nota:empty { display: none; }
-  .compra-pedido .fila-monto { grid-column: 2; grid-row: 1; }
+  .tabla-compras .fila-compra td { width: auto; padding: 0; background: none; }
+  .tabla-compras .fila-compra .cant,
+  .tabla-compras .fila-compra .unit { display: none; }
+  .tabla-compras .fila-compra .producto { grid-column: 1; grid-row: 1; }
+  .tabla-compras .fila-compra .total-linea { grid-column: 2; grid-row: 1; }
+  .tabla-compras .fila-compra .detalle-movil {
+    display: block;
+    grid-column: 1;
+    grid-row: 2;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+  }
+  .tabla-compras .fila-compra .pago { grid-column: 2; grid-row: 2; text-align: right; }
+  .tabla-pedido.tabla-compras tfoot tr { padding: 8px 4px 0; flex-wrap: nowrap; }
+  .tabla-pedido.tabla-compras tfoot td:first-child { flex: 1 1 auto; }
+  .tabla-compras tfoot .fila-forma-pago td { background: none; }
+
+  /* Fondo → tarjetas: tipo y monto arriba, cuenta y fecha debajo, nota al final */
+  .tabla-movimientos .fila-movimiento {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    align-items: baseline;
+    padding: 12px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabla-movimientos .fila-movimiento td { width: auto; padding: 0; background: none; }
+  .tabla-movimientos .fila-movimiento:hover td { background: none; }
+  .tabla-movimientos .fila-movimiento .fecha,
+  .tabla-movimientos .fila-movimiento .cuenta,
+  .tabla-movimientos .fila-movimiento .nota.sin-dato { display: none; }
+  .tabla-movimientos .fila-movimiento .tipo { grid-column: 1; grid-row: 1; }
+  .tabla-movimientos .fila-movimiento .monto { grid-column: 2; grid-row: 1; }
+  .tabla-movimientos .fila-movimiento .detalle-movil {
+    display: block;
+    grid-column: 1;
+    grid-row: 2;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .tabla-movimientos .fila-movimiento .nota { grid-column: 1; grid-row: 3; font-size: 0.85rem; }
+  .tabla-movimientos .fila-movimiento .acciones { grid-column: 2; grid-row: 2 / 4; align-self: end; }
+  .tabla-movimientos .fila-movimiento.editando {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-items: center;
+    background: var(--surface-raised);
+  }
+  .tabla-movimientos .fila-movimiento.editando .cuenta { display: block; grid-column: 1; grid-row: 2; }
+  .tabla-movimientos .fila-movimiento.editando .monto { grid-column: 2; grid-row: 2; }
+  .tabla-movimientos .fila-movimiento.editando .monto input,
+  .tabla-movimientos .fila-movimiento.editando .nota input,
+  .tabla-movimientos .fila-movimiento.editando .cuenta select { width: 100%; min-width: 0; }
+  .tabla-movimientos .fila-movimiento.editando .nota { grid-column: 1 / -1; grid-row: 3; }
+  .tabla-movimientos .fila-movimiento.editando .acciones { grid-column: 1 / -1; grid-row: 4; }
+  .tabla-movimientos tfoot .totales { text-align: left; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .tabla-movimientos .total-parte { margin-left: 0; }
 
   /* Cuadre del cierre: la nota va debajo del concepto */
   .ledger.cuadre .fila-ledger,

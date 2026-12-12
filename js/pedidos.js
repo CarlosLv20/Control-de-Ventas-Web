@@ -1,11 +1,12 @@
 import {
-  listarPedidos, crearPedido, obtenerPedido,
+  listarPedidosConResumen, crearPedido, obtenerPedido,
   calcularResumenPedido, resumenesIguales, guardarResumenPedido,
   listarClientes, crearCliente,
   listarLineasPedido, agregarLineasPedido, actualizarLinea, actualizarLineas, eliminarLinea,
   cerrarPedido, reabrirPedido, eliminarPedido
 } from "./db.js";
 import { calcularCuadre, metodoPagoLinea } from "./cuadre.js";
+import { crearTablaPedidos } from "./tablas-pedidos.js";
 import { crearBotonIcono } from "./iconos.js";
 import { mostrarAviso, AVISO_CONEXION, normalizarNombre, crearCelda } from "./comun.js";
 
@@ -48,8 +49,14 @@ async function iniciarVistaLista() {
   document.getElementById("vista-lista").style.display = "block";
   document.getElementById("vista-detalle").style.display = "none";
 
-  const pedidos = await listarPedidos();
-  renderListaPedidos(pedidos);
+  let pedidos = [];
+  try {
+    pedidos = await listarPedidosConResumen();
+    renderListaPedidos(pedidos);
+  } catch (err) {
+    console.error("Error cargando los pedidos:", err);
+    mostrarAviso("No se pudieron cargar los pedidos. Revisa tu conexión.");
+  }
 
   const siguienteNumero = pedidos.length
     ? Math.max(...pedidos.map(p => Number(p.numero) || 0)) + 1
@@ -69,24 +76,11 @@ function renderListaPedidos(pedidos) {
   cont.innerHTML = "";
 
   if (pedidos.length === 0) {
-    cont.innerHTML = '<p class="vacio">Todavía no has creado ningún pedido.</p>';
+    cont.innerHTML = '<p class="vacio">Sin pedidos.</p>';
     return;
   }
 
-  for (const p of pedidos) {
-    const fila = document.createElement("a");
-    fila.href = `pedidos.html?id=${p.id}`;
-    fila.className = "fila-ledger fila-link";
-    const nota = p.estado === "cerrado" ? "Cerrado" : "Abierto";
-    const monto = p.estado === "cerrado" ? formatearMoneda(p.ganancia) : "";
-    const clase = p.estado === "cerrado" ? "gold" : "";
-    fila.innerHTML = `
-      <span class="fila-tipo">Pedido ${p.numero}</span>
-      <span class="fila-nota">${nota}</span>
-      <span class="fila-monto ${clase}">${monto}</span>
-    `;
-    cont.appendChild(fila);
-  }
+  cont.appendChild(crearTablaPedidos(pedidos));
 }
 
 /* ============================================================

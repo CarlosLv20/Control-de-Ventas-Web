@@ -1,5 +1,6 @@
 import { listarPedidosConResumen, listarMovimientos } from "./db.js";
 import { calcularSaldos, crearFilaMovimiento } from "./movimientos.js";
+import { crearTablaPedidos, calcularDeudores, crearTablaDeudores } from "./tablas-pedidos.js";
 
 function formatearMoneda(valor) {
   return "$" + (Number(valor) || 0).toFixed(2);
@@ -10,7 +11,7 @@ function renderMovimientos(movimientos) {
   cont.innerHTML = "";
 
   if (movimientos.length === 0) {
-    cont.innerHTML = '<p class="vacio">Todavía no hay movimientos registrados en el fondo.</p>';
+    cont.innerHTML = '<p class="vacio">Sin movimientos.</p>';
     return;
   }
 
@@ -22,23 +23,22 @@ function renderMovimientos(movimientos) {
 function renderPedidosAbiertos(pedidos) {
   const cont = document.getElementById("lista-pedidos-abiertos");
   cont.innerHTML = "";
-
   if (pedidos.length === 0) {
-    cont.innerHTML = '<p class="vacio">No hay pedidos abiertos en este momento.</p>';
+    cont.innerHTML = '<p class="vacio">Sin pedidos abiertos.</p>';
     return;
   }
+  cont.appendChild(crearTablaPedidos(pedidos, { completa: false }));
+}
 
-  for (const p of pedidos) {
-    const fila = document.createElement("a");
-    fila.href = `pedidos.html?id=${p.id}`;
-    fila.className = "fila-ledger fila-link";
-    fila.innerHTML = `
-      <span class="fila-tipo">Pedido ${p.numero}</span>
-      <span class="fila-nota">Abierto</span>
-      <span class="fila-monto"></span>
-    `;
-    cont.appendChild(fila);
+function renderDeudores(pedidos) {
+  const cont = document.getElementById("lista-deudores");
+  cont.innerHTML = "";
+  const deudores = calcularDeudores(pedidos);
+  if (deudores.length === 0) {
+    cont.innerHTML = '<p class="vacio">Nadie debe.</p>';
+    return;
   }
+  cont.appendChild(crearTablaDeudores(deudores));
 }
 
 async function cargarDashboard() {
@@ -63,6 +63,7 @@ async function cargarDashboard() {
   document.getElementById("pagos-pendientes").textContent = pendientes;
 
   renderPedidosAbiertos(pedidosAbiertos);
+  renderDeudores(pedidos);
   renderMovimientos(movimientos);
 }
 

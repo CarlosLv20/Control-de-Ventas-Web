@@ -8,8 +8,10 @@ desde el navegador. Se publica en GitHub Pages.
 ## Qué hace hoy
 
 ### Pedidos (`pedidos.html`)
-- **Lista de pedidos** con su número y estado (abierto / cerrado, con la
-  ganancia si ya se cerró). El número del pedido nuevo se propone solo.
+- **Tabla de pedidos** con columnas **Pedido · Fecha · Clientes · Unid. ·
+  Vendido · Por cobrar · Ganancia · Estado** y un pie con los totales. Toda
+  la fila abre el pedido. Sale del resumen guardado en cada pedido, sin
+  leer sus líneas. El número del pedido nuevo se propone solo.
 - **Registrar productos**, con dos modos:
   - **Por cliente:** se escribe el cliente una sola vez (busca mientras
     escribes, sin importar acentos ni mayúsculas, y crea el cliente si no
@@ -66,10 +68,11 @@ desde el navegador. Se publica en GitHub Pages.
   conexión, el cambio se deshace y aparece un aviso.
 - En **celular** cada cliente es una tarjeta: nombre y deuda arriba;
   teléfono, pedidos y total comprado abajo, con los botones a la derecha.
-- Ficha de cada cliente (clic en su nombre): compras agrupadas por pedido
-  (abierto o cerrado), con la **forma de pago** de cada producto
-  (Efectivo, Transferencia o Pendiente), el subtotal y cuánto se pagó de
-  cada forma; total comprado y pendiente.
+- Ficha de cada cliente (clic en su nombre): total comprado, **pagado** y
+  pendiente; y una **tabla por pedido** (con su estado, fecha y enlace al
+  pedido): Producto · Cant. · Precio · Total · **Pago** (Efectivo,
+  Transferencia o Pendiente). En el pie, el subtotal y cuánto se pagó de
+  cada forma. En celular cada producto es una tarjeta.
 - **Recibo en PDF** por pedido (librería jsPDF por CDN): producto,
   cantidad, **pago**, precio unitario y total; debajo, lo pagado en
   efectivo y por transferencia, y el saldo (**Pagado** o **Pendiente**).
@@ -78,10 +81,21 @@ desde el navegador. Se publica en GitHub Pages.
 ### Resumen (`index.html`) y Fondo (`fondo.html`)
 - Resumen: saldo del fondo (con cuánto hay en efectivo y en la cuenta del
   banco), ganancia acumulada, pedidos abiertos, pagos pendientes y
-  últimos movimientos.
-- Fondo: saldo total separado en **En efectivo** y **Banco**,
-  y movimientos (ganancia, gasto, retiro, aporte y **traspaso**)
-  con edición y eliminación. Cada movimiento dice dónde está el dinero.
+  últimos movimientos. Dos tablas:
+  - **Pedidos abiertos:** Pedido · Fecha · Clientes · Unid. · Vendido ·
+    Por cobrar, con totales.
+  - **Por cobrar:** quién debe y cuánto, sumando todos los pedidos, de
+    mayor a menor deuda. Toda la fila abre la ficha del cliente.
+- Fondo: saldo total separado en **En efectivo** y **Banco**, y una
+  **tabla de movimientos**: Fecha · Tipo · Cuenta · Nota · Monto.
+  - **Filtros** por cuenta (un traspaso aparece en las dos) y por tipo
+    (ganancia, gasto, retiro, aporte, **traspaso**).
+  - Pie con lo que **entró**, lo que **salió** y el **neto** de lo
+    filtrado; con una cuenta elegida, el neto es su saldo.
+  - Edición en la misma fila (Enter guarda, Esc cancela) y eliminación.
+    La ganancia es **automática** (se corrige reabriendo el pedido) y su
+    nota abre el pedido.
+  - En celular cada movimiento es una tarjeta.
   - Al cerrar un pedido, su ganancia entra sola al lugar correcto: lo que
     llegó por transferencia de más queda en la cuenta; el resto, en
     efectivo. La nota dice de qué pedido viene.
@@ -176,8 +190,8 @@ cliente, sus unidades, total y pendiente.
 | 1 | Pedido: cantidad + precio unitario, tabla con columnas de edición | ✅ Hecha |
 | 2 | Resumen guardado en cada pedido (carga rápida) | ✅ Hecha |
 | 3 | Tabla de Clientes: teléfono, pedidos, total comprado, debe, editar, eliminar | ✅ Hecha |
-| 4 | Tabla de la lista de Pedidos (fecha, clientes, unidades, cobrado, por cobrar, ganancia) y tablas en Resumen | Pendiente |
-| 5 | Tabla de movimientos en Fondo y compras en tabla en la ficha del cliente | Pendiente |
+| 4 | Tabla de la lista de Pedidos (fecha, clientes, unidades, vendido, por cobrar, ganancia) y tablas en Resumen | ✅ Hecha |
+| 5 | Tabla de movimientos en Fondo y compras en tabla en la ficha del cliente | ✅ Hecha |
 
 ### Otras mejoras ya hechas
 - ✅ Captura rápida por cliente y pegar lista.
@@ -272,6 +286,7 @@ control-ventas-temu/
     ├── db.js                Lectura/escritura en Firestore y resumen de pedidos
     ├── cuadre.js            Cuadre del cierre: efectivo, transferencia y ganancia
     ├── movimientos.js       Fondo: efectivo/cuenta, saldos y filas de movimientos
+    ├── tablas-pedidos.js    Tablas de pedidos y de quién debe (Pedidos y Resumen)
     ├── dashboard.js         Lógica del Resumen
     ├── pedidos.js           Captura, tabla, edición y cierre de pedidos
     ├── clientes.js          Tabla de clientes: buscar, ordenar, editar, eliminar

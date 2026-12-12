@@ -11,7 +11,7 @@ export function cuentaMovimiento(m) {
   return m.cuenta === "banco" ? "banco" : "efectivo";
 }
 
-function otraCuenta(cuenta) {
+export function otraCuenta(cuenta) {
   return cuenta === "banco" ? "efectivo" : "banco";
 }
 
@@ -22,6 +22,27 @@ export function esSalida(m) {
 export function etiquetaTipo(tipo) {
   const mapa = { ganancia: "Ganancia", gasto: "Gasto", retiro: "Retiro", aporte: "Aporte", traspaso: "Traspaso" };
   return mapa[tipo] || tipo;
+}
+
+// Cuánto cambia una cuenta con este movimiento (+ entra, − sale).
+// Sin cuenta (todas): un traspaso no cambia el total, vale 0.
+export function efectoEnCuenta(m, cuenta = null) {
+  const monto = Number(m.monto) || 0;
+  const donde = cuentaMovimiento(m);
+  if (m.tipo === "traspaso") {
+    if (!cuenta) return 0;
+    return donde === cuenta ? monto : -monto;
+  }
+  if (cuenta && donde !== cuenta) return 0;
+  return esSalida(m) ? -monto : monto;
+}
+
+// Texto de dónde está el dinero: "Banco" o "Efectivo → Banco" en un traspaso.
+export function textoCuenta(m) {
+  const cuenta = cuentaMovimiento(m);
+  return m.tipo === "traspaso"
+    ? `${NOMBRE_CUENTA[otraCuenta(cuenta)]} → ${NOMBRE_CUENTA[cuenta]}`
+    : NOMBRE_CUENTA[cuenta];
 }
 
 export function calcularSaldos(movimientos) {
@@ -64,10 +85,7 @@ export function crearFilaMovimiento(m) {
   const monto = Number(m.monto) || 0;
 
   const tipo = crearSpan("fila-tipo", etiquetaTipo(m.tipo));
-  const donde = m.tipo === "traspaso"
-    ? `${NOMBRE_CUENTA[otraCuenta(cuenta)]} → ${NOMBRE_CUENTA[cuenta]}`
-    : NOMBRE_CUENTA[cuenta];
-  tipo.appendChild(crearSpan(`etiqueta-cuenta ${cuenta}`, donde));
+  tipo.appendChild(crearSpan(`etiqueta-cuenta ${cuenta}`, textoCuenta(m)));
 
   let clase = "gold", signo = "+";
   if (m.tipo === "traspaso") { clase = ""; signo = "⇄"; }

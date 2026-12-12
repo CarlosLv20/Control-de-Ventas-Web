@@ -73,8 +73,23 @@
     </div>
 
     <div class="bloque">
-      <h2>Historial completo</h2>
-      <div id="lista-movimientos" class="ledger"></div>
+      <h2>Movimientos</h2>
+      <div class="barra-tabla">
+        <select id="filtro-cuenta" aria-label="Filtrar por cuenta">
+          <option value="">Todas las cuentas</option>
+          <option value="efectivo">Efectivo</option>
+          <option value="banco">Banco</option>
+        </select>
+        <select id="filtro-tipo" aria-label="Filtrar por tipo">
+          <option value="">Todos los tipos</option>
+          <option value="ganancia">Ganancia</option>
+          <option value="gasto">Gasto</option>
+          <option value="retiro">Retiro</option>
+          <option value="aporte">Aporte</option>
+          <option value="traspaso">Traspaso</option>
+        </select>
+      </div>
+      <div id="lista-movimientos"></div>
     </div>
   </main>
 </div>
