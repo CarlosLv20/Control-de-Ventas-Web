@@ -22,6 +22,7 @@
     <a href="index.html" class="nav-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#resumen"/></svg> Resumen</a>
     <a href="pedidos.html" class="nav-link activo"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#pedidos"/></svg> Pedidos</a>
     <a href="clientes.html" class="nav-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#clientes"/></svg> Clientes</a>
+    <a href="cobros.html" class="nav-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cobros"/></svg> Cobros</a>
     <a href="fondo.html" class="nav-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#fondo"/></svg> Fondo</a>
     <a href="#" class="nav-link boton-logout"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cerrar-sesion"/></svg> Cerrar sesión</a>
   </nav>
@@ -87,8 +88,11 @@
 
           <div class="campo" id="campo-cliente">
             <label for="input-cliente">Cliente</label>
-            <input type="text" id="input-cliente" list="lista-clientes" placeholder="Buscar o crear cliente">
-            <datalist id="lista-clientes"></datalist>
+            <div class="selector-cliente">
+              <input type="text" id="input-cliente" placeholder="Buscar o crear cliente">
+              <button type="button" class="selector-flecha" tabindex="-1" aria-label="Ver clientes"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#flecha-abajo"/></svg></button>
+              <ul class="selector-lista" id="lista-clientes" role="listbox" aria-label="Clientes"></ul>
+            </div>
             <p class="ayuda" id="ayuda-cliente"></p>
           </div>
 
@@ -166,6 +170,14 @@
 
       <div class="bloque">
         <h2>Líneas del pedido</h2>
+        <div class="barra-tabla barra-lineas" id="barra-lineas" hidden>
+          <label class="buscador">
+            <svg class="icono" aria-hidden="true"><use href="img/iconos.svg#buscar"/></svg>
+            <input type="search" id="buscar-lineas" placeholder="Buscar cliente o producto" aria-label="Buscar en el pedido">
+          </label>
+          <button type="button" class="boton-filtro" id="filtro-pendientes" aria-pressed="false">Solo pendientes</button>
+          <button type="button" class="boton-filtro" id="boton-plegar">Plegar todo</button>
+        </div>
         <div id="lista-lineas"></div>
       </div>
 
@@ -178,10 +190,19 @@
   </main>
 </div>
 
+<dialog class="dialogo" id="dialogo-cobro" aria-labelledby="titulo-cobro">
+  <div class="dialogo-encabezado">
+    <h2 id="titulo-cobro">Cobrar</h2>
+    <button type="button" class="boton-icono cancelar" id="cerrar-cobro" title="Cerrar" aria-label="Cerrar"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cancelar"/></svg></button>
+  </div>
+  <div id="contenedor-cobro-pedido"></div>
+</dialog>
+
 <nav class="nav-movil">
   <a href="index.html" class="nav-movil-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#resumen"/></svg> Resumen</a>
   <a href="pedidos.html" class="nav-movil-link activo"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#pedidos"/></svg> Pedidos</a>
   <a href="clientes.html" class="nav-movil-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#clientes"/></svg> Clientes</a>
+  <a href="cobros.html" class="nav-movil-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cobros"/></svg> Cobros</a>
   <a href="fondo.html" class="nav-movil-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#fondo"/></svg> Fondo</a>
   <a href="#" class="nav-movil-link boton-logout"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cerrar-sesion"/></svg> Salir</a>
 </nav>

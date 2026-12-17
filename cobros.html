@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Ventas Online — Cobros</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600&family=Figtree:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body style="visibility:hidden">
+
+<div class="layout">
+  <nav class="sidebar">
+    <a href="index.html" class="marca">
+      <img src="img/logo-horizontal-oscuro.svg" alt="Control de Ventas" width="180">
+    </a>
+    <a href="index.html" class="nav-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#resumen"/></svg> Resumen</a>
+    <a href="pedidos.html" class="nav-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#pedidos"/></svg> Pedidos</a>
+    <a href="clientes.html" class="nav-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#clientes"/></svg> Clientes</a>
+    <a href="cobros.html" class="nav-link activo"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cobros"/></svg> Cobros</a>
+    <a href="fondo.html" class="nav-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#fondo"/></svg> Fondo</a>
+    <a href="#" class="nav-link boton-logout"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cerrar-sesion"/></svg> Cerrar sesión</a>
+  </nav>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <h1>Cobros</h1>
+    </header>
+
+    <section class="stats-grid">
+      <div class="stat">
+        <p class="stat-numero" id="total-cobrado">$0.00</p>
+        <p class="stat-etiqueta" id="etiqueta-cobrado">Cobrado</p>
+      </div>
+      <div class="stat">
+        <p class="stat-numero" id="total-transferencia">$0.00</p>
+        <p class="stat-etiqueta">Transferencia</p>
+      </div>
+      <div class="stat">
+        <p class="stat-numero" id="total-efectivo">$0.00</p>
+        <p class="stat-etiqueta">Efectivo</p>
+      </div>
+    </section>
+
+    <div class="bloque">
+      <h2>Recibos</h2>
+      <div class="barra-tabla">
+        <label class="buscador">
+          <svg class="icono" aria-hidden="true"><use href="img/iconos.svg#buscar"/></svg>
+          <input type="search" id="buscar-cobro" placeholder="Buscar cliente o recibo" aria-label="Buscar cobro">
+        </label>
+        <select id="filtro-periodo" aria-label="Filtrar por fecha">
+          <option value="hoy">Hoy</option>
+          <option value="semana">Últimos 7 días</option>
+          <option value="mes" selected>Este mes</option>
+          <option value="todo">Todo</option>
+        </select>
+        <select id="filtro-forma" aria-label="Filtrar por forma de pago">
+          <option value="">Todas las formas</option>
+          <option value="transferencia">Con transferencia</option>
+          <option value="efectivo">Con efectivo</option>
+        </select>
+      </div>
+      <div id="lista-cobros"></div>
+    </div>
+  </main>
+</div>
+
+<nav class="nav-movil">
+  <a href="index.html" class="nav-movil-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#resumen"/></svg> Resumen</a>
+  <a href="pedidos.html" class="nav-movil-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#pedidos"/></svg> Pedidos</a>
+  <a href="clientes.html" class="nav-movil-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#clientes"/></svg> Clientes</a>
+  <a href="cobros.html" class="nav-movil-link activo"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cobros"/></svg> Cobros</a>
+  <a href="fondo.html" class="nav-movil-link"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#fondo"/></svg> Fondo</a>
+  <a href="#" class="nav-movil-link boton-logout"><svg class="icono" aria-hidden="true"><use href="img/iconos.svg#cerrar-sesion"/></svg> Salir</a>
+</nav>
+
+<script type="module" src="js/auth-guard.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script type="module" src="js/cobros.js"></script>
+</body>
+</html>

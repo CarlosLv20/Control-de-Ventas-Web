@@ -573,6 +573,18 @@ button.estado-pago { cursor: pointer; }
 /* Pagado por transferencia: azul, para distinguirlo del efectivo (verde) */
 .estado-pago.pagado.transferencia { background: var(--accent); }
 
+/* Parcial: tiene un abono, falta una parte */
+.estado-pago.parcial {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--pendiente);
+  color: var(--pendiente);
+}
+
+/* Pagado con las dos formas: mitad azul y mitad verde */
+.estado-pago.pagado.mixto {
+  background: linear-gradient(90deg, var(--accent) 0 50%, var(--pagado) 50% 100%);
+}
+
 button.estado-pago.pendiente:hover { background: var(--pendiente-hover); }
 button.estado-pago.pagado:hover { background: var(--pagado-hover); }
 button.estado-pago.pagado.transferencia:hover { background: var(--accent-hover); }
@@ -671,6 +683,157 @@ button.estado-pago.pagado.transferencia:hover { background: var(--accent-hover);
 }
 .tabla-compras tfoot .fila-forma-pago.pendiente td { color: var(--pendiente); }
 .stat-numero.pendiente { color: var(--pendiente); }
+
+/* Registrar cobro (ficha del cliente y cuadro "Cobrar" del pedido) */
+.pago-campos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+}
+.pago-campos .campo { margin-bottom: 0; }
+.pago-campos .cobro-monto { width: 130px; font-family: var(--font-mono); text-align: right; }
+.pago-campos .boton-mini { padding: 9px 12px; }
+.cobro-total { margin-left: auto; text-align: right; }
+.cobro-total .etiqueta-campo { display: block; }
+.cobro-total-monto { font-family: var(--font-mono); font-size: 1.35rem; font-weight: 500; }
+.cobro-saldo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 0.88rem;
+  color: var(--pagado-hover);
+  cursor: pointer;
+}
+.cobro-saldo input { width: 16px; height: 16px; accent-color: var(--pagado); }
+.cobro-saldo .num { font-family: var(--font-mono); }
+.tabla-pago .debe, .tabla-pago .aplica { width: 1%; white-space: nowrap; }
+.tabla-pago .aplica { color: var(--pagado-hover); }
+.etiqueta-campo { font-size: 0.85rem; color: var(--text-muted); }
+.tabla-pago .col-check { width: 1%; text-align: center; }
+.tabla-pago .col-check input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+.tabla-pago .pago-pedido td {
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.tabla-pago .fila-pago { cursor: pointer; }
+.tabla-pago .fila-pago:hover td { background: var(--surface); }
+.tabla-pago .fila-pago.marcada td { background: var(--surface-raised); }
+.tabla-pago .estado { width: 1%; }
+.pago-pie {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.pago-resumen { font-weight: 600; }
+.pago-aviso { margin-top: 2px; color: var(--pendiente); font-size: 0.82rem; }
+.pago-aviso:empty { display: none; }
+.cobro-lista { overflow-x: auto; }
+.saldo-favor {
+  margin: -8px 0 16px;
+  font-size: 0.9rem;
+  color: var(--pagado-hover);
+}
+
+/* Ficha del cliente: historial de cobros */
+.tabla-cobros .recibo, .tabla-cobros .fecha { width: 1%; white-space: nowrap; }
+.tabla-cobros .recibo { font-family: var(--font-mono); }
+.tabla-cobros .forma { color: var(--text-muted); font-size: 0.85rem; }
+.tabla-cobros .monto { width: 1%; white-space: nowrap; }
+.tabla-cobros .acciones { width: 1%; text-align: right; white-space: nowrap; }
+.tabla-cobros .acciones > * + * { margin-left: 6px; }
+.tabla-cobros .acciones .boton-mini { display: inline-flex; align-items: center; gap: 5px; }
+.tabla-cobros tr.anulado td:not(.acciones) { color: var(--text-muted); text-decoration: line-through; }
+.etiqueta-anulado {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+/* Cuadro "Cobrar" en el pedido */
+.dialogo {
+  width: min(720px, calc(100% - 24px));
+  max-height: calc(100% - 48px);
+  margin: auto;
+  padding: 20px 22px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+.dialogo::backdrop { background: rgba(0, 8, 24, 0.7); }
+.dialogo-encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.dialogo-encabezado h2 { margin: 0; }
+
+/* Botón "Cobrar" junto a lo que debe un cliente (Resumen y Clientes) */
+.enlace-cobrar {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border: 1px solid var(--pagado);
+  border-radius: 999px;
+  color: var(--pagado-hover);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.enlace-cobrar:hover { background: var(--pagado); color: #ffffff; }
+.num .enlace-cobrar { display: table; margin-left: auto; }
+
+/* Pedidos largos: filtros sobre la tabla y grupos plegables por cliente */
+.boton-filtro {
+  padding: 9px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.boton-filtro:hover { color: var(--text); border-color: var(--accent-dim); }
+.boton-filtro.activo { background: var(--accent-dim); border-color: var(--accent); color: #ffffff; }
+
+.plegar-grupo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0 6px 0 -4px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--text-muted);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.plegar-grupo:hover { color: var(--text); background: var(--surface-raised); }
+.plegar-grupo .icono { width: 14px; height: 14px; transition: transform 0.15s; }
+.plegar-grupo.plegado .icono { transform: rotate(-90deg); }
+.tabla-pedido .subtotal.plegado { cursor: pointer; }
+.tabla-pedido .subtotal.plegado td { background: var(--surface); }
+.tabla-pedido .subtotal.plegado:hover td { background: var(--surface-raised); }
+.tabla-pedido .subtotal.plegado .cliente { color: var(--text); }
 
 /* Cuadre del cierre: concepto y monto */
 .ledger.cuadre { margin-bottom: 16px; }
@@ -778,6 +941,8 @@ button.estado-pago.guardando {
   z-index: 10;
 }
 
+.aviso.ok { background: var(--pagado); }
+
 .aviso.visible {
   opacity: 1;
   transform: translate(-50%, 0);
@@ -842,6 +1007,78 @@ button.estado-pago.guardando {
   outline: 2px solid var(--accent-dim);
   outline-offset: 1px;
 }
+
+/* Selector de cliente: lista propia, del ancho del campo y con su mismo estilo */
+.selector-cliente { position: relative; }
+.selector-cliente input { width: 100%; padding-right: 40px; }
+.selector-flecha {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.selector-flecha:hover { color: var(--text); }
+.selector-flecha .icono { width: 16px; height: 16px; transition: transform 0.15s; }
+.selector-cliente.abierta .selector-flecha .icono { transform: rotate(180deg); }
+
+.selector-lista {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 264px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--accent-dim);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-dim) transparent;
+}
+.selector-cliente.abierta .selector-lista { display: block; }
+
+.selector-lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.selector-lista li.activa { background: var(--surface-raised); }
+.selector-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selector-nombre mark { background: none; color: var(--accent-text); font-weight: 600; }
+.selector-telefono,
+.selector-debe {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.selector-debe { color: var(--pendiente); }
+.selector-lista .selector-crear {
+  justify-content: flex-start;
+  color: var(--accent-text);
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 4px 4px;
+  margin-top: 2px;
+}
+.selector-lista .selector-crear:first-child { border-top: none; margin-top: 0; border-radius: 4px; }
+.selector-lista .selector-vacio { color: var(--text-muted); cursor: default; }
 
 .boton {
   display: inline-flex;
@@ -1061,6 +1298,7 @@ button.estado-pago.guardando {
     border-radius: 6px 6px 0 0;
   }
   .tabla-pedido tr.solo-movil td { padding: 0; }
+  .tabla-pedido tr.solo-movil .plegar-grupo { margin-left: 0; }
 
   .tabla-pedido .fila-linea {
     display: grid;
@@ -1231,10 +1469,54 @@ button.estado-pago.guardando {
   }
   .tabla-pedido tr.subtotal td { width: auto; padding: 0; background: none; }
   .tabla-pedido tr.subtotal td:empty { display: none; }
+  .tabla-pedido tr.subtotal .cliente { display: none; }
+  .tabla-pedido tr.subtotal.plegado { margin-bottom: 14px; }
+  .barra-lineas .buscador { flex: 1 1 100%; }
+  .barra-lineas .boton-filtro { flex: 1 1 0; }
   .tabla-pedido tr.subtotal td:first-child { font-size: 0.82rem; }
   .tabla-pedido tr.subtotal .num { font-size: 1rem; }
   .tabla-pedido tr.subtotal .estado { grid-column: 1 / -1; text-align: right; }
   .tabla-pedido tr.subtotal .cobrar-todo { margin-left: auto; }
+
+  /* Registrar pago → filas compactas: casilla, producto y total; estado debajo */
+  .tabla-pago .fila-pago {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    align-items: center;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabla-pago .fila-pago td { width: auto; padding: 0; background: none; }
+  .tabla-pago .fila-pago.marcada { background: var(--surface-raised); }
+  .tabla-pago .fila-pago .col-check { grid-row: 1 / 3; }
+  .tabla-pago .fila-pago .estado { grid-column: 2; }
+  .tabla-pago .pago-pedido td { padding: 8px 6px; border-radius: 4px; }
+  .pago-campos .cobro-monto { width: 100%; }
+  .pago-campos .campo { flex: 1 1 120px; }
+  .cobro-total { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: baseline; }
+  .tabla-pago .fila-pago .debe { display: none; }
+  .dialogo { padding: 16px 14px; }
+
+  /* Historial de cobros → tarjetas */
+  .tabla-cobros thead { display: none; }
+  .tabla-cobros tr.fila-cobro {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    align-items: center;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabla-cobros tr.fila-cobro td { width: auto; padding: 0; border: none; background: none; }
+  .tabla-cobros .fecha { grid-column: 2; grid-row: 1; color: var(--text-muted); font-size: 0.82rem; }
+  .tabla-cobros .monto { grid-column: 3; grid-row: 1; }
+  .tabla-cobros .detalle { grid-column: 1 / 3; }
+  .tabla-cobros .forma { grid-column: 1 / 3; }
+  .tabla-cobros .cliente { grid-column: 1 / 3; font-weight: 600; }
+  .tabla-cobros .acciones { grid-column: 3; grid-row: 2 / 5; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .tabla-cobros .acciones > * + * { margin-left: 0; }
+  .pago-pie .boton { width: 100%; }
 
   /* Ficha del cliente → tarjetas: producto y total arriba, cantidad y pago debajo */
   .tabla-compras .fila-compra {

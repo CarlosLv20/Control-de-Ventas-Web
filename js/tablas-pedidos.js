@@ -150,6 +150,21 @@ export function calcularDeudores(pedidos) {
     .sort((a, b) => b.debe - a.debe);
 }
 
+// Lo que debe, con el atajo "Cobrar": abre su ficha con el pago listo.
+export function crearEnlaceCobrar(clienteId) {
+  const a = document.createElement("a");
+  a.href = `cliente.html?id=${encodeURIComponent(clienteId)}&cobrar=1`;
+  a.className = "enlace-cobrar";
+  a.textContent = "Cobrar";
+  return a;
+}
+
+function crearCeldaDebeConCobrar(d) {
+  const celda = crearCelda("num por-cobrar", formatearMoneda(d.debe));
+  celda.appendChild(crearEnlaceCobrar(d.id));
+  return celda;
+}
+
 // Cliente · Pedidos · Debe
 export function crearTablaDeudores(deudores) {
   const tabla = document.createElement("table");
@@ -165,7 +180,7 @@ export function crearTablaDeudores(deudores) {
     fila.append(
       crearCelda("principal", crearEnlace(d.nombre || "Sin nombre", href)),
       crearCelda("num pedidos", String(d.pedidos)),
-      crearCelda("num por-cobrar", formatearMoneda(d.debe)),
+      crearCeldaDebeConCobrar(d),
       crearCelda("detalle-movil", plural(d.pedidos, "pedido", "pedidos"))
     );
     cuerpo.appendChild(fila);

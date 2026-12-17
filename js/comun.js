@@ -1,8 +1,9 @@
 // Utilidades compartidas entre páginas.
 
-// Aviso flotante (rojo) para errores que no tienen un lugar fijo en la
-// pantalla, por ejemplo cuando falla guardar un cambio hecho al instante.
-export function mostrarAviso(texto) {
+// Aviso flotante para errores que no tienen un lugar fijo en la pantalla,
+// por ejemplo cuando falla guardar un cambio hecho al instante (rojo), o
+// para confirmar algo que se guardó en un cuadro que ya se cerró (tipo "ok").
+export function mostrarAviso(texto, tipo = "error") {
   let aviso = document.getElementById("aviso");
   if (!aviso) {
     aviso = document.createElement("div");
@@ -12,6 +13,7 @@ export function mostrarAviso(texto) {
     document.body.appendChild(aviso);
   }
   aviso.textContent = texto;
+  aviso.classList.toggle("ok", tipo === "ok");
   aviso.classList.add("visible");
   clearTimeout(mostrarAviso.temporizador);
   mostrarAviso.temporizador = setTimeout(() => aviso.classList.remove("visible"), 4000);

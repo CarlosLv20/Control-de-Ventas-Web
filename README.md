@@ -13,9 +13,13 @@ desde el navegador. Se publica en GitHub Pages.
   la fila abre el pedido. Sale del resumen guardado en cada pedido, sin
   leer sus líneas. El número del pedido nuevo se propone solo.
 - **Registrar productos**, con dos modos:
-  - **Por cliente:** se escribe el cliente una sola vez (busca mientras
-    escribes, sin importar acentos ni mayúsculas, y crea el cliente si no
-    existe) y debajo varias filas de **producto · cantidad · precio
+  - **Por cliente:** se elige el cliente una sola vez en una **lista
+    propia del sitio** (del ancho del campo): filtra mientras escribes,
+    sin importar acentos ni mayúsculas, resalta lo que coincide y muestra
+    el teléfono o **cuánto debe**. Si el nombre no existe, la última
+    opción es **"+ Crear cliente"** (se crea al guardar). ↑ ↓ para
+    moverse, Enter elige y pasa al primer producto, Esc cierra. Debajo van
+    varias filas de **producto · cantidad · precio
     unitario**. El total de cada fila se calcula solo. Con Enter se pasa
     de producto → cantidad → precio → fila nueva; **Ctrl + Enter** guarda
     todo de una vez. También sirve para **compras personales** (lo que se
@@ -29,13 +33,24 @@ desde el navegador. Se publica en GitHub Pages.
   P. unitario · Total · Estado · Editar · Eliminar**. Las filas van
   agrupadas por cliente, con un **subtotal** (unidades, total y cuánto
   debe) y, al final, el **total del pedido** y lo que falta por cobrar.
-- **Estado y forma de pago** con botón relleno. Cada toque avanza:
-  **Pendiente** (ámbar) → **Efectivo** (verde) → **Transferencia** (azul)
-  → Pendiente. El cambio se ve al instante y se guarda por detrás; si falla
-  la conexión, se deshace y aparece un aviso. Si un cliente debe, su
-  subtotal muestra **Cobrar todo** (marca todo lo suyo como pagado en
-  efectivo). El total del pedido dice cuánto entró en efectivo y cuánto
-  por transferencia.
+- **Estado de pago** de cada producto, calculado a partir de los cobros:
+  **Pendiente** (ámbar), **Parcial** (borde ámbar; el detalle sale al pasar
+  el cursor), **Efectivo** (verde), **Transferencia** (azul) o **Pagado**
+  (mitad azul y mitad verde: pagado con las dos formas). Ya no cambia al
+  tocarlo. Si un cliente debe, su subtotal muestra **Cobrar**, que abre el
+  formulario de cobro solo con lo suyo en este pedido. El total del pedido
+  dice cuánto entró en efectivo y cuánto por transferencia.
+- Un producto con pagos de un cobro no se puede eliminar ni bajar de
+  precio por debajo de lo pagado: primero se anula el cobro.
+- **Pedidos largos:** desde 4 clientes aparece una barra sobre la tabla:
+  - **Buscador** por cliente o producto (sin importar acentos). Buscar el
+    nombre de un cliente muestra todo lo suyo.
+  - **Solo pendientes:** deja lo que falta cobrar.
+  - **Grupos plegables:** la flecha junto al cliente oculta sus productos y
+    deja una fila con productos, unidades, total y cuánto debe (con
+    "Cobrar"); tocarla lo despliega. **Plegar todo / Desplegar todo**.
+  - Al buscar o filtrar, los grupos se abren y el pie dice cuántos
+    productos se muestran. Lo plegado se mantiene al marcar pagos o editar.
 - **Editar** dentro de la misma fila (producto, cantidad y precio, con el
   total recalculándose). Enter guarda, Esc cancela.
 - **Cerrar pedido:** se ingresa lo gastado en Temu y, mientras escribes,
@@ -71,12 +86,47 @@ desde el navegador. Se publica en GitHub Pages.
 - Ficha de cada cliente (clic en su nombre): total comprado, **pagado** y
   pendiente; y una **tabla por pedido** (con su estado, fecha y enlace al
   pedido): Producto · Cant. · Precio · Total · **Pago** (Efectivo,
-  Transferencia o Pendiente). En el pie, el subtotal y cuánto se pagó de
+  Transferencia, Pagado, Parcial o Pendiente). En el pie, el subtotal y cuánto se pagó de
   cada forma. En celular cada producto es una tarjeta.
+- **Registrar cobro** (en la ficha, si el cliente debe, y en el cuadro
+  **Cobrar** del pedido): se escribe cuánto llegó **por transferencia** y
+  cuánto **en efectivo**; los dos pueden ir juntos. El dinero se reparte
+  solo **del pedido más antiguo al más nuevo**, primero la transferencia y
+  después el efectivo. Si no alcanza, el último producto queda **Parcial**
+  (abono); si sobra, queda como **saldo a favor** del cliente, que se puede
+  usar en el siguiente cobro. Se pueden quitar productos de la lista. Solo
+  entran pedidos **abiertos** (avisa si hay saldo en pedidos cerrados). No
+  toca el Fondo: la ganancia entra al cerrar cada pedido, con los montos
+  exactos de cada forma.
+- **Cobros** en la ficha: cada cobro con su número de recibo (#0001), fecha,
+  pedidos, forma y monto, y los pagos marcados sin cobro (los de antes, o
+  marcados al registrar el producto) agrupados por pedido y forma. Los dos
+  se pueden **anular**: los productos vuelven a como estaban. Un cobro
+  anulado no se borra, queda tachado. No se puede anular en un pedido
+  cerrado (hay que reabrirlo) ni un cobro cuyo saldo a favor ya se usó.
+- Atajo **Cobrar** junto a lo que debe cada cliente en Resumen (Por cobrar)
+  y en Clientes: abre su ficha con el cobro listo por todo lo pendiente.
 - **Recibo en PDF** por pedido (librería jsPDF por CDN): producto,
   cantidad, **pago**, precio unitario y total; debajo, lo pagado en
   efectivo y por transferencia, y el saldo (**Pagado** o **Pendiente**).
   Los nombres largos siguen en la línea de abajo.
+- **Recibo PDF de cada cobro** (botón PDF en el historial): número de
+  recibo, cliente, fecha, cada producto con lo que se pagó por
+  transferencia y en efectivo, saldo a favor usado o que queda, y total
+  recibido. Si el cobro está anulado, lo dice.
+
+### Cobros (`cobros.html`)
+- Todos los recibos, del más nuevo al más antiguo: Recibo · Fecha ·
+  Cliente (enlace a su ficha) · Aplicado a · Forma · Monto, con **PDF** y
+  **Anular**.
+- Arriba, lo **cobrado**, cuánto **por transferencia** y cuánto **en
+  efectivo** según los filtros: sirve para cuadrar el día o revisar el
+  banco.
+- Filtros: buscar por cliente o número de recibo, periodo (**Hoy**,
+  **Últimos 7 días**, **Este mes**, **Todo**) y forma de pago. Los
+  anulados se ven tachados y no suman.
+- Los pagos marcados sin cobro no aparecen aquí (no tienen recibo ni
+  fecha): se ven en la ficha de cada cliente.
 
 ### Resumen (`index.html`) y Fondo (`fondo.html`)
 - Resumen: saldo del fondo (con cuánto hay en efectivo y en la cuenta del
@@ -115,6 +165,10 @@ clientes/{id}                 nombre, telefono
 pedidos/{id}                  numero, fecha, estado, totales del cierre, resumen
 pedidos/{id}/detalle/{id}     una línea (producto) del pedido
 movimientosFondo/{id}         tipo, monto, cuenta, nota, pedidoId, fecha
+cobros/{id}                   numero, clienteId, clienteNombre, fecha, transferencia,
+                              efectivo, total, saldoAntes, saldoDespues, aplicaciones,
+                              anulado
+contadores/cobros             ultimo (último número de recibo)
 ```
 
 **Línea de un pedido** (`pedidos/{id}/detalle`):
@@ -125,7 +179,8 @@ movimientosFondo/{id}         tipo, monto, cuenta, nota, pedidoId, fecha
 | `precioUnitario` / `precioCobrado` (total) | ✓ | — |
 | `costoUnitario` / `costoTemuPersonal` (total) | — | ✓ |
 | `clienteId`, `clienteNombre`, `pagado` | ✓ | — |
-| `metodoPago` (`"efectivo"` / `"transferencia"`, `null` si está pendiente) | ✓ | — |
+| `metodoPago` (`"efectivo"` / `"transferencia"` / `"mixto"`, `null` si falta pagar) | ✓ | — |
+| `pagoTransferencia`, `pagoEfectivo` (solo si recibió un cobro) | ✓ | — |
 
 - Se guardan **el precio unitario y el total** de cada línea. Los totales,
   la ganancia del cierre y el recibo usan el total, así que todo sigue
@@ -134,6 +189,11 @@ movimientosFondo/{id}         tipo, monto, cuenta, nota, pedidoId, fecha
   sitio las trata como **cantidad 1**.
 - Las líneas pagadas antes de existir la forma de pago no tienen
   `metodoPago`: se toman como **efectivo**.
+- Las líneas pagadas antes de existir los cobros **no se modifican**: no
+  tienen `pagoTransferencia` ni `pagoEfectivo`, y valen completas en su
+  `metodoPago`. Solo las que reciben un cobro guardan los montos.
+- El cliente guarda `saldoFavor: { transferencia, efectivo }` cuando un
+  cobro deja dinero de más.
 - Al cerrar, el pedido guarda también su `cuadre` (efectivo,
   transferencia, pendiente, cuánto se recupera de cada uno y dónde quedó
   la ganancia). Los pedidos cerrados antes de este cambio no lo tienen y
@@ -206,12 +266,17 @@ cliente, sus unidades, total y pendiente.
 - ✅ Reabrir un pedido cerrado (quita su ganancia del Fondo) y Fondo
   separado en efectivo y cuenta del banco, con traspasos.
 
+- ✅ Un pago que cubre varios pedidos (Registrar pago en la ficha del
+  cliente) y herramientas para pedidos largos.
+- ✅ Cobros con pago dividido (transferencia + efectivo), abonos, saldo a
+  favor, historial con número de recibo y anular.
+
+- ✅ Página Cobros en el menú (totales por forma, filtros por fecha) y
+  recibo PDF de cada cobro.
+
 ### Pendientes
-- **Un pago que cubre varios pedidos:** registrar una transferencia una
-  sola vez y repartirla entre pedidos (hoy se marca producto por producto
-  en cada pedido).
-- **Herramientas para pedidos largos:** filtro "solo pendientes", buscador
-  y grupos contraíbles.
+- **Ver los cambios sin Ctrl + F5:** número de versión en los archivos del
+  sitio para que el navegador no use la copia guardada.
 - **Mantenimiento:** una sola función compartida para formatear dinero,
   guardar montos en centavos y modo sin conexión de Firebase.
 
@@ -272,6 +337,7 @@ control-ventas-temu/
 ├── pedidos.html          Lista de pedidos y detalle de un pedido
 ├── clientes.html         Clientes
 ├── cliente.html          Ficha de un cliente + recibo PDF
+├── cobros.html           Todos los cobros con sus recibos
 ├── fondo.html            Fondo
 ├── GUIA-LOGO-E-ICONOS.md Cómo usar el logo, el favicon y los íconos
 ├── img/                  Logo, favicon, ícono de app e iconos.svg (sprite de íconos)
@@ -284,9 +350,13 @@ control-ventas-temu/
     ├── comun.js             Avisos, celdas de tabla y comparar nombres (compartido)
     ├── login.js             Lógica de login.html
     ├── db.js                Lectura/escritura en Firestore y resumen de pedidos
-    ├── cuadre.js            Cuadre del cierre: efectivo, transferencia y ganancia
+    ├── cuadre.js            Pagos por producto, reparto de cobros y cuadre del cierre
     ├── movimientos.js       Fondo: efectivo/cuenta, saldos y filas de movimientos
     ├── tablas-pedidos.js    Tablas de pedidos y de quién debe (Pedidos y Resumen)
+    ├── selector-cliente.js  Lista para elegir o crear cliente al registrar productos
+    ├── formulario-cobro.js  Registrar cobro: transferencia + efectivo (ficha y pedido)
+    ├── recibo-cobro.js      Textos de un cobro y su recibo PDF
+    ├── cobros.js            Lógica de la página Cobros
     ├── dashboard.js         Lógica del Resumen
     ├── pedidos.js           Captura, tabla, edición y cierre de pedidos
     ├── clientes.js          Tabla de clientes: buscar, ordenar, editar, eliminar

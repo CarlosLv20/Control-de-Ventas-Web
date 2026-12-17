@@ -89,7 +89,7 @@ Reemplaza el `<h1>` de la tarjeta de login por:
 
 ## 4. Íconos de la interfaz
 
-14 íconos de línea: trazo 2 en una rejilla de 24 × 24, puntas redondeadas,
+16 íconos de línea: trazo 2 en una rejilla de 24 × 24, puntas redondeadas,
 el mismo estilo de la bolsa del logo. Toman el color del texto que los rodea
 (`currentColor`), así que se pintan con CSS igual que una letra.
 
@@ -98,6 +98,7 @@ el mismo estilo de la bolsa del logo. Toman el color del texto que los rodea
 | `resumen` | Menú: Resumen |
 | `pedidos` | Menú: Pedidos (caja) |
 | `clientes` | Menú: Clientes |
+| `cobros` | Menú: Cobros (billete) |
 | `fondo` | Menú: Fondo (billetera) |
 | `cerrar-sesion` | Menú: Cerrar sesión |
 | `agregar` | Botón Registrar productos |
@@ -109,6 +110,7 @@ el mismo estilo de la bolsa del logo. Toman el color del texto que los rodea
 | `cancelar` | Cancelar al editar en la fila |
 | `buscar` | Buscador |
 | `ayuda` | Botón ⓘ que abre una ayuda corta junto a un campo |
+| `flecha-abajo` | Abre la lista de clientes al registrar productos |
 
 ### 4.1 CSS (una sola vez, en `css/styles.css`)
 

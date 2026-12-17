@@ -2,6 +2,7 @@ import {
   listarClientesConResumen, crearCliente, actualizarCliente, eliminarCliente
 } from "./db.js";
 import { crearBotonIcono } from "./iconos.js";
+import { crearEnlaceCobrar } from "./tablas-pedidos.js";
 import { mostrarAviso, AVISO_CONEXION, normalizarNombre, crearCelda } from "./comun.js";
 
 function formatearMoneda(valor) {
@@ -55,6 +56,7 @@ function crearCeldaDebe(c) {
   if (c.totalPendiente > 0) {
     td.textContent = formatearMoneda(c.totalPendiente);
     td.classList.add("pendiente");
+    td.appendChild(crearEnlaceCobrar(c.id));
   } else {
     td.textContent = "Al día";
     td.classList.add("al-dia");

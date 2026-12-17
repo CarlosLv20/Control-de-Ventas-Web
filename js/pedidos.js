@@ -1,12 +1,16 @@
 import {
   listarPedidosConResumen, crearPedido, obtenerPedido,
   calcularResumenPedido, resumenesIguales, guardarResumenPedido,
-  listarClientes, crearCliente,
-  listarLineasPedido, agregarLineasPedido, actualizarLinea, actualizarLineas, eliminarLinea,
-  cerrarPedido, reabrirPedido, eliminarPedido
+  listarClientesConResumen, crearCliente,
+  listarLineasPedido, agregarLineasPedido, actualizarLinea, eliminarLinea,
+  cerrarPedido, reabrirPedido, eliminarPedido, obtenerCliente
 } from "./db.js";
-import { calcularCuadre, metodoPagoLinea } from "./cuadre.js";
+import {
+  calcularCuadre, etiquetaPago, pendienteLinea, pagosLinea, pagadoLinea, camposDePago, tienePagosDeCobro
+} from "./cuadre.js";
+import { crearFormularioCobro, textoCobroRegistrado } from "./formulario-cobro.js";
 import { crearTablaPedidos } from "./tablas-pedidos.js";
+import { crearSelectorCliente } from "./selector-cliente.js";
 import { crearBotonIcono } from "./iconos.js";
 import { mostrarAviso, AVISO_CONEXION, normalizarNombre, crearCelda } from "./comun.js";
 
@@ -93,10 +97,16 @@ async function iniciarVistaDetalle() {
   document.getElementById("vista-lista").style.display = "none";
   document.getElementById("vista-detalle").style.display = "block";
 
-  clientesCache = await listarClientes();
-  poblarListaClientes();
+  clientesCache = await listarClientesConResumen();
+  crearSelectorCliente({
+    input: document.getElementById("input-cliente"),
+    obtenerClientes: clientesParaSelector,
+    alCambiar: actualizarAyudaCliente
+  });
   iniciarCaptura();
   iniciarPegarLista();
+  iniciarBarraLineas();
+  iniciarDialogoCobro();
 
   document.querySelectorAll(".selector-modo-opcion").forEach(boton => {
     boton.addEventListener("click", () => cambiarModoCaptura(boton.dataset.modo));
@@ -132,14 +142,20 @@ function buscarClientePorNombre(nombre) {
   return clientesCache.find(c => normalizarNombre(c.nombre || "") === clave) || null;
 }
 
-function poblarListaClientes() {
-  const lista = document.getElementById("lista-clientes");
-  lista.innerHTML = "";
-  for (const c of clientesCache) {
-    const opt = document.createElement("option");
-    opt.value = c.nombre;
-    lista.appendChild(opt);
+// Lo que debe cada cliente: lo pendiente en los demás pedidos (del resumen
+// cargado al abrir) más lo pendiente en este pedido según sus líneas actuales,
+// así se actualiza al marcar pagos o agregar productos sin recargar.
+function clientesParaSelector() {
+  const alAbrir = pedidoActual?.resumen?.clientes || {};
+  const ahora = {};
+  for (const l of lineasCache) {
+    if (l.esPersonal || !l.clienteId) continue;
+    ahora[l.clienteId] = (ahora[l.clienteId] || 0) + pendienteLinea(l);
   }
+  return clientesCache.map(c => {
+    const debe = (c.totalPendiente || 0) - (alAbrir[c.id]?.pendiente || 0) + (ahora[c.id] || 0);
+    return { id: c.id, nombre: c.nombre, telefono: c.telefono, debe: Math.round(debe * 100) / 100 };
+  });
 }
 
 // Devuelve el cliente con ese nombre; si no existe, lo crea.
@@ -404,7 +420,6 @@ async function manejarGuardarCaptura(e) {
     document.getElementById("input-pagado-ya").checked = false;
     actualizarAyudaCliente();
     reiniciarFilasCaptura();
-    poblarListaClientes();
     enfocarInicioCaptura();
     refrescarLineas();
   } catch (err) {
@@ -522,7 +537,6 @@ async function manejarGuardarPegar(e) {
     document.getElementById("input-pagado-pegar").checked = false;
     actualizarResumenPegar();
     ok.textContent = `✓ ${lineas.length} productos guardados para ${clientesPorNombre.size} clientes`;
-    poblarListaClientes();
     refrescarLineas();
   } catch (err) {
     console.error("Error guardando la lista:", err);
@@ -600,6 +614,7 @@ function agruparLineasPorCliente(lineas) {
     const clave = l.esPersonal ? "__personal__" : (l.clienteId || "__sin_cliente__");
     if (!grupos.has(clave)) {
       grupos.set(clave, {
+        clave,
         nombre: l.esPersonal ? "Compra personal" : (l.clienteNombre || "Sin cliente"),
         esPersonal: !!l.esPersonal,
         lineas: []
@@ -615,15 +630,103 @@ function agruparLineasPorCliente(lineas) {
   });
 }
 
-// Líneas cuyo cambio de pago se está guardando: su botón se muestra atenuado.
-const lineasGuardando = new Set();
+/* ---------- Pedidos largos: buscador, solo pendientes y grupos plegables ---------- */
+
+// La barra aparece desde este número de clientes; en un pedido corto sobra.
+const CLIENTES_PARA_BARRA = 4;
+let busquedaLineas = "";
+let soloPendientes = false;
+const gruposPlegados = new Set();
+
+function hayFiltros() {
+  return !!busquedaLineas || soloPendientes;
+}
+
+// Lo que se ve de cada grupo: buscar el nombre del cliente muestra todo lo
+// suyo; si no, solo los productos que coinciden. "Solo pendientes" deja lo
+// que falta cobrar (las compras personales no se cobran: se ocultan).
+function filtrarGrupos(grupos) {
+  const clave = normalizarNombre(busquedaLineas);
+  return grupos.map(g => {
+    if (soloPendientes && g.esPersonal) return null;
+    const nombreCoincide = clave && normalizarNombre(g.nombre).includes(clave);
+    const visibles = g.lineas.filter(l =>
+      (!soloPendientes || pendienteLinea(l) > 0 || l.id === lineaEnEdicionId) &&
+      (!clave || nombreCoincide || normalizarNombre(l.producto || "").includes(clave)));
+    return visibles.length ? { ...g, visibles } : null;
+  }).filter(Boolean);
+}
+
+function estaPlegado(grupo) {
+  // Al buscar o filtrar se abren los grupos, para ver qué coincide.
+  return gruposPlegados.has(grupo.clave) && !hayFiltros();
+}
+
+function alternarGrupo(grupo) {
+  gruposPlegados.has(grupo.clave) ? gruposPlegados.delete(grupo.clave) : gruposPlegados.add(grupo.clave);
+  renderLineas(lineasCache);
+}
+
+function crearBotonPlegar(grupo) {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  const plegado = estaPlegado(grupo);
+  boton.className = `plegar-grupo${plegado ? " plegado" : ""}`;
+  boton.setAttribute("aria-expanded", String(!plegado));
+  boton.title = plegado ? "Mostrar productos" : "Ocultar productos";
+  boton.innerHTML = '<svg class="icono" aria-hidden="true"><use href="img/iconos.svg#flecha-abajo"/></svg>';
+  boton.addEventListener("click", (e) => {
+    e.stopPropagation();
+    alternarGrupo(grupo);
+  });
+  return boton;
+}
+
+function actualizarBarraLineas(grupos) {
+  const barra = document.getElementById("barra-lineas");
+  const clientes = grupos.filter(g => !g.esPersonal).length;
+  barra.hidden = clientes < CLIENTES_PARA_BARRA && !hayFiltros() && gruposPlegados.size === 0;
+  const todosPlegados = grupos.length > 0 && grupos.every(g => gruposPlegados.has(g.clave));
+  document.getElementById("boton-plegar").textContent = todosPlegados ? "Desplegar todo" : "Plegar todo";
+  const filtro = document.getElementById("filtro-pendientes");
+  filtro.classList.toggle("activo", soloPendientes);
+  filtro.setAttribute("aria-pressed", String(soloPendientes));
+}
+
+function iniciarBarraLineas() {
+  document.getElementById("buscar-lineas").addEventListener("input", (e) => {
+    busquedaLineas = e.target.value.trim();
+    renderLineas(lineasCache);
+  });
+  document.getElementById("filtro-pendientes").addEventListener("click", () => {
+    soloPendientes = !soloPendientes;
+    renderLineas(lineasCache);
+  });
+  document.getElementById("boton-plegar").addEventListener("click", () => {
+    const grupos = agruparLineasPorCliente(lineasCache);
+    if (grupos.every(g => gruposPlegados.has(g.clave))) gruposPlegados.clear();
+    else grupos.forEach(g => gruposPlegados.add(g.clave));
+    renderLineas(lineasCache);
+  });
+}
 
 function renderLineas(lineas) {
   const cont = document.getElementById("lista-lineas");
   cont.innerHTML = "";
 
+  const todosLosGrupos = agruparLineasPorCliente(lineas);
+  actualizarBarraLineas(todosLosGrupos);
+
   if (lineas.length === 0) {
     cont.innerHTML = '<p class="vacio">Todavía no hay líneas en este pedido.</p>';
+    return;
+  }
+
+  const grupos = filtrarGrupos(todosLosGrupos);
+  if (grupos.length === 0) {
+    cont.innerHTML = soloPendientes && !busquedaLineas
+      ? '<p class="vacio">Todo está cobrado.</p>'
+      : '<p class="vacio">Sin resultados.</p>';
     return;
   }
 
@@ -645,18 +748,22 @@ function renderLineas(lineas) {
   `;
   const cuerpo = document.createElement("tbody");
 
-  for (const grupo of agruparLineasPorCliente(lineas)) {
+  for (const grupo of grupos) {
+    const plegado = estaPlegado(grupo);
     cuerpo.appendChild(crearEncabezadoMovil(grupo));
-    grupo.lineas.forEach((l, i) => {
-      const primera = i === 0;
-      cuerpo.appendChild(l.id === lineaEnEdicionId
-        ? crearFormularioEdicion(l, grupo, primera)
-        : crearFilaLinea(l, grupo, primera, cerrado));
-    });
-    cuerpo.appendChild(crearFilaSubtotal(grupo, cerrado));
+    if (!plegado) {
+      grupo.visibles.forEach((l, i) => {
+        const primera = i === 0;
+        cuerpo.appendChild(l.id === lineaEnEdicionId
+          ? crearFormularioEdicion(l, grupo, primera)
+          : crearFilaLinea(l, grupo, primera, cerrado));
+      });
+    }
+    cuerpo.appendChild(crearFilaSubtotal(grupo, cerrado, plegado));
   }
   tabla.appendChild(cuerpo);
-  tabla.appendChild(crearPieTabla(lineas, cerrado));
+  const visibles = grupos.flatMap(g => g.visibles);
+  tabla.appendChild(crearPieTabla(visibles, cerrado, hayFiltros() ? lineas.length : 0));
   cont.appendChild(tabla);
 }
 
@@ -680,13 +787,18 @@ function crearEncabezadoMovil(grupo) {
   const etiqueta = document.createElement("span");
   etiqueta.className = "grupo-nombre";
   etiqueta.textContent = grupo.nombre;
-  nombre.appendChild(etiqueta);
+  nombre.append(crearBotonPlegar(grupo), etiqueta);
   fila.appendChild(nombre);
   return fila;
 }
 
 function crearCeldaCliente(grupo, primera) {
-  const celda = crearCelda(`cliente${primera ? "" : " cliente-repetido"}`, primera ? grupo.nombre : "");
+  const celda = crearCelda(`cliente${primera ? "" : " cliente-repetido"}`);
+  if (primera) {
+    const nombre = document.createElement("span");
+    nombre.textContent = grupo.nombre;
+    celda.append(crearBotonPlegar(grupo), nombre);
+  }
   if (grupo.esPersonal) celda.classList.add("personal");
   return celda;
 }
@@ -698,17 +810,14 @@ function crearFilaLinea(l, grupo, primera, cerrado) {
   const total = crearCelda("num total-linea", formatearMoneda(montoLinea(l)));
   if (l.esPersonal) total.classList.add("rust");
 
+  // El estado sale de los cobros: se cambia con "Cobrar" o anulando un cobro.
   const estado = crearCelda("estado");
   if (!l.esPersonal) {
-    const indicador = document.createElement(cerrado ? "span" : "button");
-    pintarBotonPagado(indicador, estadoPagoLinea(l), !cerrado);
-    if (!cerrado) {
-      indicador.type = "button";
-      const guardando = lineasGuardando.has(l.id);
-      indicador.disabled = guardando;
-      indicador.classList.toggle("guardando", guardando);
-      indicador.addEventListener("click", () => alternarPagado(l));
-    }
+    const info = etiquetaPago(l);
+    const indicador = document.createElement("span");
+    indicador.className = `estado-pago ${info.clase}`;
+    indicador.textContent = info.texto;
+    if (info.detalle) indicador.title = info.detalle;
     estado.appendChild(indicador);
   }
 
@@ -735,31 +844,46 @@ function crearFilaLinea(l, grupo, primera, cerrado) {
   return fila;
 }
 
-function crearFilaSubtotal(grupo, cerrado) {
+// Plegado, el subtotal es la única fila del cliente: lleva su nombre y
+// cuántos productos tiene, y al tocarla se despliega.
+function crearFilaSubtotal(grupo, cerrado, plegado = false) {
   const unidades = grupo.lineas.reduce((s, l) => s + cantidadLinea(l), 0);
   const total = grupo.lineas.reduce((s, l) => s + montoLinea(l), 0);
+  const productos = `${grupo.lineas.length} ${grupo.lineas.length === 1 ? "producto" : "productos"}`;
 
   const fila = document.createElement("tr");
-  fila.className = "subtotal";
-  const etiqueta = crearCelda("", grupo.esPersonal
-    ? `Subtotal de compras personales · ${textoUnidades(unidades)}`
-    : `Subtotal de ${grupo.nombre} · ${textoUnidades(unidades)}`);
-  etiqueta.colSpan = 4;
+  fila.className = `subtotal${plegado ? " plegado" : ""}`;
+  let etiqueta;
+  if (plegado) {
+    const celdaCliente = crearCeldaCliente(grupo, true);
+    etiqueta = crearCelda("", `${productos} · ${textoUnidades(unidades)}`);
+    etiqueta.colSpan = 3;
+    fila.appendChild(celdaCliente);
+    fila.addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;
+      alternarGrupo(grupo);
+    });
+  } else {
+    etiqueta = crearCelda("", grupo.esPersonal
+      ? `Subtotal de compras personales · ${textoUnidades(unidades)}`
+      : `Subtotal de ${grupo.nombre} · ${textoUnidades(unidades)}`);
+    etiqueta.colSpan = 4;
+  }
 
   const monto = crearCelda("num", formatearMoneda(total));
   if (grupo.esPersonal) monto.classList.add("rust");
 
   const saldo = crearCelda("estado");
   if (!grupo.esPersonal) {
-    const debe = grupo.lineas.filter(l => !l.pagado).reduce((s, l) => s + montoLinea(l), 0);
+    const debe = Math.round(grupo.lineas.reduce((s, l) => s + pendienteLinea(l), 0) * 100) / 100;
     saldo.appendChild(crearSaldo(debe, "debe", "al día"));
-    if (debe && !cerrado) {
+    if (debe && !cerrado && grupo.clave !== "__sin_cliente__") {
       const boton = document.createElement("button");
       boton.type = "button";
       boton.className = "cobrar-todo";
-      boton.textContent = "Cobrar todo";
-      boton.title = `Marcar todo lo de ${grupo.nombre} como pagado en efectivo`;
-      boton.addEventListener("click", () => cobrarTodoEnEfectivo(grupo));
+      boton.textContent = "Cobrar";
+      boton.title = `Registrar un cobro de ${grupo.nombre}`;
+      boton.addEventListener("click", () => abrirCobro(grupo));
       saldo.appendChild(boton);
     }
   }
@@ -769,15 +893,18 @@ function crearFilaSubtotal(grupo, cerrado) {
   return fila;
 }
 
-function crearPieTabla(lineas, cerrado) {
+// totalLineas > 0 cuando hay filtros: el pie dice cuántos productos se ven.
+function crearPieTabla(lineas, cerrado, totalLineas = 0) {
   const ventas = lineas.filter(l => !l.esPersonal);
   const unidades = ventas.reduce((s, l) => s + cantidadLinea(l), 0);
   const total = ventas.reduce((s, l) => s + montoLinea(l), 0);
-  const porCobrar = ventas.filter(l => !l.pagado).reduce((s, l) => s + montoLinea(l), 0);
+  const porCobrar = Math.round(ventas.reduce((s, l) => s + pendienteLinea(l), 0) * 100) / 100;
 
   const pie = document.createElement("tfoot");
   const fila = document.createElement("tr");
-  const etiqueta = crearCelda("", `Total cobrado a clientes · ${textoUnidades(unidades)}`);
+  const etiqueta = crearCelda("", totalLineas
+    ? `Mostrando ${lineas.length} de ${totalLineas} productos · ${textoUnidades(unidades)}`
+    : `Total cobrado a clientes · ${textoUnidades(unidades)}`);
   etiqueta.colSpan = 4;
   const saldo = crearCelda("estado");
   saldo.appendChild(crearSaldo(porCobrar, "por cobrar", "todo cobrado"));
@@ -801,70 +928,54 @@ function crearPieTabla(lineas, cerrado) {
 
 /* ---------- Cambios al instante: se ven de inmediato y se guardan por detrás ---------- */
 
-// Cada toque avanza el estado: Pendiente → Efectivo → Transferencia → Pendiente.
-const ESTADOS_PAGO = {
-  pendiente: { clase: "pendiente", texto: "Pendiente", siguiente: "efectivo", ayuda: "Marcar pagado en efectivo" },
-  efectivo: { clase: "pagado", texto: "Efectivo", siguiente: "transferencia", ayuda: "Cambiar a transferencia" },
-  transferencia: { clase: "pagado transferencia", texto: "Transferencia", siguiente: "pendiente", ayuda: "Marcar pendiente" }
-};
-
-function estadoPagoLinea(l) {
-  return metodoPagoLinea(l) || "pendiente";
-}
-
-function cambiosDePago(estado) {
-  return estado === "pendiente"
-    ? { pagado: false, metodoPago: null }
-    : { pagado: true, metodoPago: estado };
-}
-
-function pintarBotonPagado(boton, estado, conAyuda) {
-  const info = ESTADOS_PAGO[estado];
-  boton.className = `estado-pago ${info.clase}`;
-  boton.textContent = info.texto;
-  if (conAyuda) boton.title = info.ayuda;
-}
-
-async function alternarPagado(l) {
-  if (lineasGuardando.has(l.id)) return;
-  const anterior = { pagado: l.pagado, metodoPago: l.metodoPago ?? null };
-  const cambios = cambiosDePago(ESTADOS_PAGO[estadoPagoLinea(l)].siguiente);
-  Object.assign(l, cambios);
-  lineasGuardando.add(l.id);
-  refrescarLineas();
+// Cobrar desde el pedido: el mismo formulario de la ficha del cliente,
+// solo con lo que ese cliente debe en este pedido.
+async function abrirCobro(grupo) {
+  const dialogo = document.getElementById("dialogo-cobro");
+  const cont = document.getElementById("contenedor-cobro-pedido");
+  let cliente;
   try {
-    await actualizarLinea(pedidoId, l.id, cambios, calcularResumenPedido(lineasCache));
+    cliente = await obtenerCliente(grupo.clave);
   } catch (err) {
-    console.error("Error guardando el pago:", err);
-    Object.assign(l, anterior);
-    mostrarAviso(`No se pudo guardar el pago de "${l.producto}". Revisa tu conexión.`);
-  } finally {
-    lineasGuardando.delete(l.id);
-    refrescarLineas();
+    console.error("Error leyendo el cliente:", err);
+    mostrarAviso("No se pudo abrir el cobro. Revisa tu conexión.");
+    return;
   }
+  const formulario = crearFormularioCobro({
+    cliente: cliente || { id: grupo.clave, nombre: grupo.nombre },
+    compras: [{ pedido: pedidoActual, lineas: grupo.lineas }],
+    alGuardar: async (cobro) => {
+      dialogo.close();
+      mostrarAviso(textoCobroRegistrado(cobro), "ok");
+      try {
+        lineasCache = await listarLineasPedido(pedidoId);
+      } catch (err) {
+        console.error("Error recargando el pedido:", err);
+      }
+      refrescarLineas();
+    }
+  });
+  document.getElementById("titulo-cobro").textContent = `Cobrar a ${grupo.nombre}`;
+  cont.innerHTML = "";
+  cont.appendChild(formulario.elemento);
+  dialogo.showModal();
+  formulario.enfocar();
 }
 
-// Marca como pagado en efectivo todo lo que un cliente debe en este pedido.
-async function cobrarTodoEnEfectivo(grupo) {
-  const pendientes = grupo.lineas.filter(l => !l.pagado && !lineasGuardando.has(l.id));
-  if (pendientes.length === 0) return;
-  const cambios = cambiosDePago("efectivo");
-  pendientes.forEach(l => { Object.assign(l, cambios); lineasGuardando.add(l.id); });
-  refrescarLineas();
-  try {
-    await actualizarLineas(pedidoId, pendientes.map(l => ({ id: l.id, cambios })),
-      calcularResumenPedido(lineasCache));
-  } catch (err) {
-    console.error("Error guardando los pagos:", err);
-    pendientes.forEach(l => Object.assign(l, { pagado: false, metodoPago: null }));
-    mostrarAviso(`No se pudieron guardar los pagos de ${grupo.nombre}. Revisa tu conexión.`);
-  } finally {
-    pendientes.forEach(l => lineasGuardando.delete(l.id));
-    refrescarLineas();
-  }
+function iniciarDialogoCobro() {
+  const dialogo = document.getElementById("dialogo-cobro");
+  document.getElementById("cerrar-cobro").addEventListener("click", () => dialogo.close());
+  // Tocar fuera del cuadro también lo cierra.
+  dialogo.addEventListener("click", (e) => {
+    if (e.target === dialogo) dialogo.close();
+  });
 }
 
 async function eliminarLineaAlInstante(l) {
+  if (tienePagosDeCobro(l)) {
+    mostrarAviso(`"${l.producto}" tiene pagos de un cobro. Anula el cobro en la ficha del cliente para eliminarlo.`);
+    return;
+  }
   if (!confirm(`¿Eliminar la línea "${l.producto}"?`)) return;
   const posicion = lineasCache.indexOf(l);
   lineasCache.splice(posicion, 1);
@@ -952,6 +1063,17 @@ function crearFormularioEdicion(l, grupo, primera) {
     } else {
       cambios.precioUnitario = unitario;
       cambios.precioCobrado = calcularTotal(cantidad, unitario);
+      // Con pagos de un cobro: el precio no puede quedar por debajo de lo pagado.
+      if (tienePagosDeCobro(l)) {
+        const pagado = pagadoLinea(l);
+        if (cambios.precioCobrado < pagado - 0.004) {
+          mostrarAviso(`Ya tiene ${formatearMoneda(pagado)} pagado. Anula el cobro para bajar el precio.`);
+          inputUnitario.focus();
+          return;
+        }
+        const pagos = pagosLinea(l);
+        Object.assign(cambios, camposDePago({ ...l, ...cambios }, pagos.transferencia, pagos.efectivo));
+      }
     }
 
     botonGuardar.disabled = true;
